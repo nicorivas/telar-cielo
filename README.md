@@ -1,0 +1,46 @@
+# cielo
+
+El cielo de cualquier lugar y momento, en ocho proyecciones. Un módulo de [telar](https://github.com/nicorivas/telar)
+que abre una app en el panel.
+
+## Qué hace
+
+- **Lugar**: una lista (Santiago, Atacama, Paranal, Punta Arenas, Pascua, los polos…) o latitud y longitud a mano,
+  con su zona horaria.
+- **Momento**: fecha y hora en esa zona, «ahora», pasos de una hora y un día, y el tiempo corriendo (de 1 min/s a
+  1 día/s; el día sideral deja las estrellas quietas y mueve el Sol, la Luna y los planetas).
+- **Proyecciones**: estereográfica (la del astrolabio), equidistante (ojo de pez), Lambert de igual área,
+  ortográfica, gnomónica (los círculos máximos salen rectos: así se trazan los meteoros), Mollweide, Hammer-Aitoff
+  y equirectangular. «Comparar» pone tres lado a lado, cada una con su selector.
+- **Mirar**: arrastrar mueve la vista, la rueda o el pellizco acercan, y los botones apuntan al cénit o a un punto
+  cardinal. El cielo se ve desde adentro: mirando hacia arriba con el norte arriba, el este queda a la izquierda.
+- **Capas**: figuras y nombres de las constelaciones, estrellas con nombre, Sol, Luna con su fase y planetas,
+  la grilla de altura y acimut, el ecuador celeste con los polos y la eclíptica, el suelo, la luz del día (el sol
+  apaga las estrellas según su altura) y la magnitud límite. Un clic en un objeto dice qué es y dónde está.
+
+## Cómo está hecho
+
+- `cielo.py armar` junta `web/plantilla.html` con los datos de `datos/` y escribe `app.html` (250 KB): el lienzo
+  de telar no tiene red, así que todo va dentro. `cielo.py --pagina` es lo que telar abre.
+- Estrellas: 5.044 hasta magnitud 6, las figuras de las 89 constelaciones y sus nombres en español, de
+  [d3-celestial](https://github.com/ofrohn/d3-celestial) (BSD-3, `datos/LICENSE-d3-celestial`). Se precesan
+  de J2000 a la fecha (Lieske 1977); no se aplica el movimiento propio.
+- Sol, Luna y planetas: los elementos orbitales de Paul Schlyter, con las perturbaciones mayores de la Luna,
+  Júpiter, Saturno y Urano, y la paralaje de la Luna (hasta 1°). Sin refracción.
+
+## Cuánto se puede confiar
+
+Medido contra eventos conocidos: en el eclipse total del 8-abr-2024 en Dallas (18:42 UTC) el Sol y la Luna quedan
+a 0,03° y el Sol a 64,6° de altura; la conjunción de Júpiter y Saturno del 21-dic-2020 da 5,9′ (fue 6,1′); la luna
+llena del 3-ene-2026 da 99,9 % iluminada y la nueva del 18-ene-2026, 0,1 %. Lejos del presente se degrada:
+siglos, bien; milenios, aproximado (las estrellas no se mueven y las órbitas se desvían).
+
+## Instalar
+
+```sh
+telar modulos instalar --enlazar ~/src/telar-cielo   # desde esta carpeta, para desarrollarlo
+```
+
+## Qué pide
+
+Nada fuera de su carpeta, ni red.

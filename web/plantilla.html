@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cielo</title>
+<style>
+  :root { color-scheme: dark; --fondo:#0b0d12; --panel:#12151c; --borde:#262b36; --texto:#d8dce4; --tenue:#8a92a3; --acento:#e8c66a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--fondo); color:var(--texto); font:13px/1.35 system-ui, sans-serif; }
+  body { display:flex; flex-direction:column; overflow:hidden; }
+  #barra { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:8px 10px; background:var(--panel); border-bottom:1px solid var(--borde); }
+  .grupo { display:flex; gap:5px; align-items:center; flex-wrap:wrap; }
+  .grupo > b { color:var(--tenue); font-weight:500; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  select, input, button { font:inherit; color:var(--texto); background:#1a1e27; border:1px solid var(--borde); border-radius:5px; padding:3px 6px; }
+  input[type=number] { width:76px; }
+  button { cursor:pointer; }
+  button:hover { border-color:#3b4252; }
+  button.activo { border-color:var(--acento); color:var(--acento); }
+  input[type=range] { padding:0; width:90px; }
+  label.chk { display:flex; gap:3px; align-items:center; color:var(--tenue); cursor:pointer; }
+  label.chk input { margin:0; }
+  #lienzo { position:relative; flex:1; min-height:0; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; cursor:grab; }
+  canvas.arrastrando { cursor:grabbing; }
+  #estado { position:absolute; left:10px; bottom:8px; color:var(--tenue); font-size:12px; pointer-events:none; text-shadow:0 0 4px #000; white-space:pre; }
+  #ficha { position:absolute; display:none; background:rgba(18,21,28,.94); border:1px solid var(--borde); border-radius:6px; padding:6px 9px; font-size:12px; pointer-events:none; white-space:pre; }
+  #ficha b { color:var(--acento); }
+  .proy-panel { position:absolute; top:8px; font-size:12px; }
+  #mas { display:none; }
+  @media (max-width: 700px) { .opcional { display:none; } #mas { display:inline-block; } body.todo .opcional { display:flex; } }
+</style>
+</head>
+<body>
+<div id="barra">
+  <div class="grupo">
+    <b>Lugar</b>
+    <select id="lugar"></select>
+    <input id="lat" type="number" step="0.01" min="-90" max="90" title="latitud (° norte)">
+    <input id="lon" type="number" step="0.01" min="-180" max="180" title="longitud (° este)">
+  </div>
+  <div class="grupo">
+    <b>Momento</b>
+    <input id="fecha" type="datetime-local" step="60">
+    <select id="zona" title="zona horaria" style="max-width:150px"></select>
+    <button id="ahora" title="ahora">ahora</button>
+    <button data-paso="-86400000" title="un día antes">−1 d</button>
+    <button data-paso="-3600000" title="una hora antes">−1 h</button>
+    <button data-paso="3600000" title="una hora después">+1 h</button>
+    <button data-paso="86400000" title="un día después">+1 d</button>
+    <button id="play" title="hacer correr el tiempo">▶</button>
+    <select id="velocidad" title="cuánto tiempo pasa por segundo">
+      <option value="60">1 min/s</option>
+      <option value="600" selected>10 min/s</option>
+      <option value="3600">1 h/s</option>
+      <option value="86164">1 día sideral/s</option>
+      <option value="86400">1 día/s</option>
+    </select>
+  </div>
+  <div class="grupo">
+    <b>Proyección</b>
+    <select id="proy"></select>
+    <label class="chk" title="tres proyecciones lado a lado"><input type="checkbox" id="comparar">comparar</label>
+  </div>
+  <button id="mas">más…</button>
+  <div class="grupo opcional">
+    <b>Mirar</b>
+    <button data-mirar="cenit">cénit</button>
+    <button data-mirar="0">N</button>
+    <button data-mirar="90">E</button>
+    <button data-mirar="180">S</button>
+    <button data-mirar="270">O</button>
+    <button id="menos" title="alejar">−</button>
+    <button id="masz" title="acercar">+</button>
+  </div>
+  <div class="grupo opcional">
+    <b>Ver</b>
+    <label class="chk"><input type="checkbox" id="c-lineas" checked>figuras</label>
+    <label class="chk"><input type="checkbox" id="c-conste" checked>constelaciones</label>
+    <label class="chk"><input type="checkbox" id="c-nombres" checked>estrellas</label>
+    <label class="chk"><input type="checkbox" id="c-planetas" checked>Sol, Luna y planetas</label>
+    <label class="chk"><input type="checkbox" id="c-grilla">altura y acimut</label>
+    <label class="chk"><input type="checkbox" id="c-ecuador">ecuador y eclíptica</label>
+    <label class="chk"><input type="checkbox" id="c-suelo" checked>suelo</label>
+    <label class="chk" title="el sol apaga las estrellas"><input type="checkbox" id="c-dia" checked>luz del día</label>
+    <label class="chk" title="magnitud límite">mag <input type="range" id="maglim" min="1" max="6.5" step="0.1" value="5.5"><span id="maglim-v">5.5</span></label>
+  </div>
+</div>
+<div id="lienzo">
+  <canvas id="cv"></canvas>
+  <div id="paneles"></div>
+  <div id="estado"></div>
+  <div id="ficha"></div>
+</div>
+<script>
+const DATOS = /*DATOS*/null;
+const R = Math.PI / 180, D = 180 / Math.PI;
+const sin = Math.sin, cos = Math.cos, atan2 = Math.atan2, sqrt = Math.sqrt;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const asin = x => Math.asin(clamp(x, -1, 1)), acos = x => Math.acos(clamp(x, -1, 1));
+const norm360 = x => ((x % 360) + 360) % 360;
+
+// ---------- lugares ----------
+const LUGARES = [
+  ["Santiago", -33.45, -70.67, "America/Santiago"],
+  ["San Pedro de Atacama", -22.91, -68.20, "America/Santiago"],
+  ["Cerro Paranal", -24.63, -70.40, "America/Santiago"],
+  ["Punta Arenas", -53.16, -70.91, "America/Punta_Arenas"],
+  ["Isla de Pascua", -27.12, -109.35, "Pacific/Easter"],
+  ["Buenos Aires", -34.60, -58.38, "America/Argentina/Buenos_Aires"],
+  ["Lima", -12.05, -77.04, "America/Lima"],
+  ["Quito (ecuador)", -0.18, -78.47, "America/Guayaquil"],
+  ["Ciudad de México", 19.43, -99.13, "America/Mexico_City"],
+  ["Nueva York", 40.71, -74.01, "America/New_York"],
+  ["Madrid", 40.42, -3.70, "Europe/Madrid"],
+  ["Londres", 51.48, 0.00, "Europe/London"],
+  ["Reikiavik", 64.15, -21.94, "Atlantic/Reykjavik"],
+  ["Tromsø", 69.65, 18.96, "Europe/Oslo"],
+  ["Ciudad del Cabo", -33.92, 18.42, "Africa/Johannesburg"],
+  ["Tokio", 35.68, 139.69, "Asia/Tokyo"],
+  ["Sídney", -33.87, 151.21, "Australia/Sydney"],
+  ["Polo Norte", 90, 0, "UTC"],
+  ["Polo Sur", -90, 0, "UTC"],
+];
+
+// ---------- estado ----------
+const E = {
+  lat: -33.45, lon: -70.67, zona: "America/Santiago", t: Date.now(),
+  proy: "estereo", comparar: false, paneles: ["estereo", "equidistante", "mollweide"],
+  az0: 180, alt0: 90, zoom: 1, play: false, velocidad: 600,
+  ver: { lineas: true, conste: true, nombres: true, planetas: true, grilla: false, ecuador: false, suelo: true, dia: true },
+  maglim: 5.5,
+};
+try { Object.assign(E, JSON.parse(localStorage.getItem("cielo") || "{}"), { t: Date.now(), play: false }); } catch (e) {}
+const guardar = () => { try { const { t, play, ...resto } = E; localStorage.setItem("cielo", JSON.stringify(resto)); } catch (e) {} };
+
+// ---------- tiempo ----------
+const JD = ms => ms / 86400000 + 2440587.5;
+function desfase(zona, ms) {      // minutos que la zona está adelantada respecto de UTC, en ese instante
+  try {
+    const p = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: zona, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric",
+      hour: "numeric", minute: "numeric", second: "numeric", era: "short" }).formatToParts(new Date(ms)).forEach(x => p[x.type] = x.value);
+    let y = +p.year; if (p.era === "BC") y = 1 - y;
+    const d = new Date(0); d.setUTCFullYear(y, +p.month - 1, +p.day); d.setUTCHours(+p.hour % 24, +p.minute, +p.second, 0);
+    return Math.round((d.getTime() - Math.floor(ms / 1000) * 1000) / 60000);
+  } catch (e) { return 0; }
+}
+function aPared(ms) {             // "AAAA-MM-DDTHH:MM" en la zona elegida
+  const d = new Date(ms + desfase(E.zona, ms) * 60000);
+  const y = d.getUTCFullYear(), p = n => String(n).padStart(2, "0");
+  return `${String(y).padStart(4, "0")}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+function dePared(s) {
+  const m = /^(\d+)-(\d+)-(\d+)T(\d+):(\d+)/.exec(s); if (!m) return null;
+  const d = new Date(0); d.setUTCFullYear(+m[1], +m[2] - 1, +m[3]); d.setUTCHours(+m[4], +m[5], 0, 0);
+  let t = d.getTime();
+  for (let i = 0; i < 3; i++) t = d.getTime() - desfase(E.zona, t) * 60000;
+  return t;
+}
+
+// ---------- astronomía ----------
+// estrellas: J2000 → vectores unitarios, una sola vez
+const NS = DATOS.S.length / 4, SV = new Float64Array(NS * 3), SM = new Float32Array(NS), SC = [];
+for (let i = 0; i < NS; i++) {
+  const ra = DATOS.S[4 * i] * R, de = DATOS.S[4 * i + 1] * R;
+  SV[3 * i] = cos(de) * cos(ra); SV[3 * i + 1] = cos(de) * sin(ra); SV[3 * i + 2] = sin(de);
+  SM[i] = DATOS.S[4 * i + 2]; SC.push(colorBV(DATOS.S[4 * i + 3]));
+}
+function colorBV(bv) {          // color aproximado según el índice B−V
+  const t = clamp((bv + 0.4) / 2.4, 0, 1);
+  const pts = [[0, [155, 176, 255]], [0.2, [202, 215, 255]], [0.35, [248, 247, 255]], [0.5, [255, 244, 234]], [0.65, [255, 210, 161]], [1, [255, 160, 110]]];
+  for (let k = 1; k < pts.length; k++) if (t <= pts[k][0]) {
+    const [a, ca] = pts[k - 1], [b, cb] = pts[k], u = (t - a) / (b - a);
+    return ca.map((c, j) => Math.round(c + (cb[j] - c) * u));
+  }
+  return pts[pts.length - 1][1];
+}
+const radec2v = (ra, de) => [cos(de * R) * cos(ra * R), cos(de * R) * sin(ra * R), sin(de * R)];
+const mul = (M, v) => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]];
+const mm = (A, B) => { const C = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[3 * i + j] = A[3 * i] * B[j] + A[3 * i + 1] * B[3 + j] + A[3 * i + 2] * B[6 + j]; return C; };
+const Rz = a => [cos(a), -sin(a), 0, sin(a), cos(a), 0, 0, 0, 1];
+const Ry = a => [cos(a), 0, sin(a), 0, 1, 0, -sin(a), 0, cos(a)];
+const Rx = a => [1, 0, 0, 0, cos(a), -sin(a), 0, sin(a), cos(a)];
+
+function precesion(T) {         // J2000 → ecuador y equinoccio de la fecha (Lieske 1977)
+  const s = R / 3600;
+  const zeta = (2306.2181 * T + 0.30188 * T * T + 0.017998 * T ** 3) * s;
+  const z = (2306.2181 * T + 1.09468 * T * T + 0.018203 * T ** 3) * s;
+  const th = (2004.3109 * T - 0.42665 * T * T - 0.041833 * T ** 3) * s;
+  return mm(Rz(z), mm(Ry(-th), Rz(zeta)));
+}
+function horizontal(lstRad, lat) { // ecuatorial de la fecha → (este, norte, arriba)
+  const sl = sin(lat * R), cl = cos(lat * R), cL = cos(lstRad), sL = sin(lstRad);
+  // x' = cL·x + sL·y (hacia el meridiano), y' = −sL·x + cL·y (al este), z' = z
+  return [-sL, cL, 0,  -sl * cL, -sl * sL, cl,  cl * cL, cl * sL, sl];
+}
+
+// Sol, Luna y planetas: elementos orbitales de Paul Schlyter (equinoccio de la fecha; unos minutos de arco)
+const kepler = (M, e) => { let Ea = M + e * sin(M) * (1 + e * cos(M)); for (let k = 0; k < 8; k++) Ea -= (Ea - e * sin(Ea) - M) / (1 - e * cos(Ea)); return Ea; };
+function orbita(N, i, w, a, e, M) { // → coordenadas eclípticas rectangulares, y la distancia
+  const Ea = kepler(M * R, e), xv = a * (cos(Ea) - e), yv = a * sqrt(1 - e * e) * sin(Ea);
+  const v = atan2(yv, xv), r = sqrt(xv * xv + yv * yv), N_ = N * R, vw = v + w * R, i_ = i * R;
+  return [r * (cos(N_) * cos(vw) - sin(N_) * sin(vw) * cos(i_)), r * (sin(N_) * cos(vw) + cos(N_) * sin(vw) * cos(i_)), r * sin(vw) * sin(i_)];
+}
+const PLANETAS = {
+  "Mercurio": d => [48.3313 + 3.24587e-5 * d, 7.0047 + 5.0e-8 * d, 29.1241 + 1.01444e-5 * d, 0.387098, 0.205635 + 5.59e-10 * d, 168.6562 + 4.0923344368 * d],
+  "Venus": d => [76.6799 + 2.4659e-5 * d, 3.3946 + 2.75e-8 * d, 54.891 + 1.38374e-5 * d, 0.72333, 0.006773 - 1.302e-9 * d, 48.0052 + 1.6021302244 * d],
+  "Marte": d => [49.5574 + 2.11081e-5 * d, 1.8497 - 1.78e-8 * d, 286.5016 + 2.92961e-5 * d, 1.523688, 0.093405 + 2.516e-9 * d, 18.6021 + 0.5240207766 * d],
+  "Júpiter": d => [100.4542 + 2.76854e-5 * d, 1.303 - 1.557e-7 * d, 273.8777 + 1.64505e-5 * d, 5.20256, 0.048498 + 4.469e-9 * d, 19.895 + 0.0830853001 * d],
+  "Saturno": d => [113.6634 + 2.3898e-5 * d, 2.4886 - 1.081e-7 * d, 339.3939 + 2.97661e-5 * d, 9.55475, 0.055546 - 9.499e-9 * d, 316.967 + 0.0334442282 * d],
+  "Urano": d => [74.0005 + 1.3978e-5 * d, 0.7733 + 1.9e-8 * d, 96.6612 + 3.0565e-5 * d, 19.18171 - 1.55e-8 * d, 0.047318 + 7.45e-9 * d, 142.5905 + 0.011725806 * d],
+  "Neptuno": d => [131.7806 + 3.0173e-5 * d, 1.77 - 2.55e-7 * d, 272.8461 - 6.027e-6 * d, 30.05826 + 3.313e-8 * d, 0.008606 + 2.15e-9 * d, 260.2471 + 0.005995147 * d],
+};
+const ESTILO_P = { "Mercurio": [0, "#d9cbb2"], "Venus": [-4, "#fff6d8"], "Marte": [0.5, "#ff9a6a"], "Júpiter": [-2.2, "#ffe7c4"], "Saturno": [0.6, "#f3dfa2"], "Urano": [5.7, "#b9f0ef"], "Neptuno": [7.8, "#8fb0ff"] };
+function cuerpos(jd) {           // → [{nombre, v (ecuatorial de la fecha), …}]
+  const d = jd - 2451543.5, ecl = (23.4393 - 3.563e-7 * d) * R;
+  const ws = 282.9404 + 4.70935e-5 * d, es = 0.016709 - 1.151e-9 * d, Ms = norm360(356.047 + 0.9856002585 * d);
+  const Es = kepler(Ms * R, es), xv = cos(Es) - es, yv = sqrt(1 - es * es) * sin(Es);
+  const lonS = atan2(yv, xv) + ws * R, rS = sqrt(xv * xv + yv * yv);
+  const sol = [rS * cos(lonS), rS * sin(lonS), 0];
+  const aEcuador = p => mul(Rx(ecl), p);
+  const out = [{ nombre: "Sol", v: aEcuador(sol), dist: rS }];
+  // Luna, con sus perturbaciones mayores
+  const Nm = 125.1228 - 0.0529538083 * d, wm = 318.0634 + 0.1643573223 * d, Mm = norm360(115.3654 + 13.0649929509 * d);
+  let p = orbita(Nm, 5.1454, wm, 60.2666, 0.0549, Mm);
+  let lon = atan2(p[1], p[0]) * D, lat = atan2(p[2], sqrt(p[0] ** 2 + p[1] ** 2)) * D, r = Math.hypot(...p);
+  const Ls = Ms + ws, Lm = Mm + wm + Nm, Dm = (Lm - Ls) * R, F = (Lm - Nm) * R, mM = Mm * R, mS = Ms * R;
+  lon += -1.274 * sin(mM - 2 * Dm) + 0.658 * sin(2 * Dm) - 0.186 * sin(mS) - 0.059 * sin(2 * mM - 2 * Dm) - 0.057 * sin(mM - 2 * Dm + mS)
+    + 0.053 * sin(mM + 2 * Dm) + 0.046 * sin(2 * Dm - mS) + 0.041 * sin(mM - mS) - 0.035 * sin(Dm) - 0.031 * sin(mM + mS)
+    - 0.015 * sin(2 * F - 2 * Dm) + 0.011 * sin(mM - 4 * Dm);
+  lat += -0.173 * sin(F - 2 * Dm) - 0.055 * sin(mM - F - 2 * Dm) - 0.046 * sin(mM + F - 2 * Dm) + 0.033 * sin(F + 2 * Dm) + 0.017 * sin(2 * mM + F);
+  r += -0.58 * cos(mM - 2 * Dm) - 0.46 * cos(2 * Dm);
+  const luna = aEcuador(radec2v(lon, lat));
+  const sv = aEcuador(sol), sn = Math.hypot(...sv), elong = acos((luna[0] * sv[0] + luna[1] * sv[1] + luna[2] * sv[2]) / sn);
+  out.push({ nombre: "Luna", v: luna, dist: r, fase: (1 - cos(elong)) / 2, creciente: norm360(lon - lonS * D) < 180 });
+  // planetas: heliocéntrico + el Sol visto desde la Tierra
+  const Mj = (19.895 + 0.0830853001 * d) * R, Mk = (316.967 + 0.0334442282 * d) * R, Mu = (142.5905 + 0.011725806 * d) * R;
+  for (const [nombre, el] of Object.entries(PLANETAS)) {
+    let h = orbita(...el(d));
+    if (nombre === "Júpiter" || nombre === "Saturno" || nombre === "Urano") {
+      let hl = atan2(h[1], h[0]) * D, hb = atan2(h[2], sqrt(h[0] ** 2 + h[1] ** 2)) * D; const hr = Math.hypot(...h);
+      if (nombre === "Júpiter") hl += -0.332 * sin(2 * Mj - 5 * Mk - 67.6 * R) - 0.056 * sin(2 * Mj - 2 * Mk + 21 * R) + 0.042 * sin(3 * Mj - 5 * Mk + 21 * R)
+        - 0.036 * sin(Mj - 2 * Mk) + 0.022 * cos(Mj - Mk) + 0.023 * sin(2 * Mj - 3 * Mk + 52 * R) - 0.016 * sin(Mj - 5 * Mk - 69 * R);
+      if (nombre === "Saturno") {
+        hl += 0.812 * sin(2 * Mj - 5 * Mk - 67.6 * R) - 0.229 * cos(2 * Mj - 4 * Mk - 2 * R) + 0.119 * sin(Mj - 2 * Mk - 3 * R) + 0.046 * sin(2 * Mj - 6 * Mk - 69 * R) + 0.014 * sin(Mj - 3 * Mk + 32 * R);
+        hb += -0.02 * cos(2 * Mj - 4 * Mk - 2 * R) + 0.018 * sin(2 * Mj - 6 * Mk - 49 * R);
+      }
+      if (nombre === "Urano") hl += 0.04 * sin(Mk - 2 * Mu + 6 * R) + 0.035 * sin(Mk - 3 * Mu + 33 * R) - 0.015 * sin(Mj - Mu + 20 * R);
+      h = radec2v(hl, hb).map(c => c * hr);
+    }
+    const g = [h[0] + sol[0], h[1] + sol[1], h[2] + sol[2]], gr = Math.hypot(...g);
+    out.push({ nombre, v: aEcuador(g.map(c => c / gr)), dist: gr, mag: ESTILO_P[nombre][0], color: ESTILO_P[nombre][1] });
+  }
+  out[0].v = out[0].v.map(c => c / out[0].dist);
+  return out;
+}
+
+// ---------- proyecciones ----------
+// azimutales: ρ(c), con c la distancia angular al centro de la vista; de todo el cielo: (λ, φ) → (x, y)
+const PROY = {
+  estereo:      { nombre: "Estereográfica (astrolabio)", az: true, f: c => 2 * Math.tan(c / 2), inv: r => 2 * Math.atan(r / 2), cmax: 0.93 * Math.PI, base: 180 },
+  equidistante: { nombre: "Equidistante (ojo de pez)", az: true, f: c => c, inv: r => r, cmax: Math.PI, base: 180 },
+  lambert:      { nombre: "Lambert, igual área", az: true, f: c => 2 * sin(c / 2), inv: r => r <= 2 ? 2 * asin(r / 2) : NaN, cmax: Math.PI, base: 180 },
+  ortografica:  { nombre: "Ortográfica (globo visto desde lejos)", az: true, f: c => sin(c), inv: r => r <= 1 ? asin(r) : NaN, cmax: Math.PI / 2, base: 180 },
+  gnomonica:    { nombre: "Gnomónica (rectas = círculos máximos)", az: true, f: c => Math.tan(c), inv: r => Math.atan(r), cmax: 0.45 * Math.PI, base: 100 },
+  mollweide:    { nombre: "Mollweide (todo el cielo)", az: false, w: 4 * Math.SQRT2, h: 2 * Math.SQRT2,
+    f(l, p) { let t = p; if (Math.abs(p) < Math.PI / 2 - 1e-9) for (let k = 0; k < 20; k++) { const dt = (2 * t + sin(2 * t) - Math.PI * sin(p)) / (2 + 2 * cos(2 * t)); t -= dt; if (Math.abs(dt) < 1e-9) break; }
+      return [2 * Math.SQRT2 / Math.PI * l * cos(t), Math.SQRT2 * sin(t)]; },
+    inv(x, y) { if (Math.abs(y) > Math.SQRT2) return null; const t = asin(y / Math.SQRT2), l = Math.PI * x / (2 * Math.SQRT2 * cos(t));
+      if (Math.abs(l) > Math.PI) return null; return [l, asin((2 * t + sin(2 * t)) / Math.PI)]; } },
+  hammer:       { nombre: "Hammer-Aitoff (todo el cielo)", az: false, w: 4 * Math.SQRT2, h: 2 * Math.SQRT2,
+    f(l, p) { const k = sqrt(1 + cos(p) * cos(l / 2)); return [2 * Math.SQRT2 * cos(p) * sin(l / 2) / k, Math.SQRT2 * sin(p) / k]; },
+    inv(x, y) { if ((x / 4) ** 2 + (y / 2) ** 2 > 0.5) return null; const z = sqrt(1 - (x / 4) ** 2 - (y / 2) ** 2);
+      return [2 * atan2(z * x, 2 * (2 * z * z - 1)), asin(z * y)]; } },
+  equirect:     { nombre: "Equirectangular (altura contra acimut)", az: false, w: 2 * Math.PI, h: Math.PI,
+    f: (l, p) => [l, p], inv: (x, y) => Math.abs(x) <= Math.PI && Math.abs(y) <= Math.PI / 2 ? [x, y] : null },
+};
+const dir = (az, alt) => [cos(alt * R) * sin(az * R), cos(alt * R) * cos(az * R), sin(alt * R)];
+const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+function vista(clave, x0, y0, w, h) { // una proyección puesta en un rectángulo de la pantalla
+  const P = PROY[clave], f = dir(E.az0, E.alt0), u = dir(E.az0, E.alt0 + 90), r = cruz(f, u);
+  const cx = x0 + w / 2, cy = y0 + h / 2;
+  const s = P.az ? (Math.min(w, h) / 2 - 6) / P.f(P.base / 2 * R) * E.zoom : Math.min((w - 12) / P.w, (h - 12) / P.h) * E.zoom;
+  const V = { P, clave, x0, y0, w, h, cx, cy, s, f, u, r };
+  V.proj = v => {   // vector (este, norte, arriba) → [X, Y] o null
+    const x = v[0] * r[0] + v[1] * r[1] + v[2] * r[2], y = v[0] * u[0] + v[1] * u[1] + v[2] * u[2], z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2];
+    if (P.az) {
+      const c = acos(z); if (c > P.cmax) return null;
+      const sc = sin(c), k = sc < 1e-9 ? 1 : P.f(c) / sc;
+      return [cx + s * k * x, cy - s * k * y];
+    }
+    const q = P.f(atan2(x, z), asin(y)); return [cx + s * q[0], cy - s * q[1]];
+  };
+  V.inv = (X, Y) => { // pantalla → vector, o null fuera del mapa
+    const a = (X - cx) / s, b = (cy - Y) / s;
+    let x, y, z;
+    if (P.az) {
+      const rho = Math.hypot(a, b), c = P.inv(rho); if (!(c <= P.cmax)) return null;
+      const k = rho < 1e-12 ? 0 : sin(c) / rho; x = a * k; y = b * k; z = cos(c);
+    } else {
+      const q = P.inv(a, b); if (!q) return null;
+      x = cos(q[1]) * sin(q[0]); y = sin(q[1]); z = cos(q[1]) * cos(q[0]);
+    }
+    return [x * r[0] + y * u[0] + z * f[0], x * r[1] + y * u[1] + z * f[1], x * r[2] + y * u[2] + z * f[2]];
+  };
+  V.radioPx = ang => P.az ? s * P.f(ang) : s * ang; // tamaño en pantalla de un ángulo chico cerca del centro
+  return V;
+}
+
+// ---------- dibujo ----------
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const fondoCv = document.createElement("canvas"), fctx = fondoCv.getContext("2d");
+let W = 0, H = 0, DPR = 1, pendiente = true, puntos = [];
+
+function colorCielo(altSol) {    // el cielo según la altura del sol: día, crepúsculos, noche
+  const k = [[-18, [5, 7, 13]], [-12, [10, 16, 32]], [-6, [28, 42, 78]], [0, [70, 95, 150]], [8, [72, 120, 190]], [90, [80, 135, 205]]];
+  if (altSol <= k[0][0]) return k[0][1];
+  for (let i = 1; i < k.length; i++) if (altSol <= k[i][0]) { const u = (altSol - k[i - 1][0]) / (k[i][0] - k[i - 1][0]); return k[i - 1][1].map((c, j) => c + (k[i][1][j] - c) * u); }
+  return k[k.length - 1][1];
+}
+
+function pintarFondo(V, sol) {    // cielo y suelo píxel a píxel, a un tercio de resolución
+  const q = 3, w = Math.ceil(V.w / q), h = Math.ceil(V.h / q);
+  fondoCv.width = w; fondoCv.height = h;
+  const img = fctx.createImageData(w, h), px = img.data;
+  const altSol = E.ver.dia ? asin(sol[2]) * D : -90, base = colorCielo(altSol);
+  const crep = E.ver.dia ? clamp(1 - Math.abs(altSol + 3) / 15, 0, 1) : 0;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const v = V.inv(V.x0 + (i + 0.5) * q, V.y0 + (j + 0.5) * q), o = 4 * (j * w + i);
+    if (!v) { px[o + 3] = 0; continue; }
+    if (E.ver.suelo && v[2] < 0) {
+      const d = clamp(-v[2] * 3, 0, 1);
+      px[o] = 26 - 12 * d; px[o + 1] = 22 - 10 * d; px[o + 2] = 18 - 8 * d; px[o + 3] = 255; continue;
+    }
+    const alt = Math.abs(v[2]), cerca = Math.max(0, v[0] * sol[0] + v[1] * sol[1] + v[2] * sol[2]);
+    const horiz = Math.exp(-alt * 6), brillo = crep * horiz * (0.35 + 0.9 * cerca ** 3);
+    px[o] = base[0] + 40 * horiz * (altSol > -18 ? 1 : 0.15) * (altSol > 0 ? 1 : 0.3) + 170 * brillo;
+    px[o + 1] = base[1] + 40 * horiz * (altSol > 0 ? 1 : 0.25) + 90 * brillo;
+    px[o + 2] = base[2] + 40 * horiz * (altSol > 0 ? 1 : 0.35) + 40 * brillo;
+    px[o + 3] = 255;
+  }
+  fctx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(fondoCv, 0, 0, w, h, V.x0, V.y0, w * q, h * q);
+}
+
+function trazo(V, vs, estilo, ancho, quiebre = true) { // una polilínea de vectores, cortada en los saltos y fuera del mapa
+  ctx.strokeStyle = estilo; ctx.lineWidth = ancho; ctx.beginPath();
+  let prev = null;
+  for (const v of vs) {
+    const p = V.proj(v);
+    if (p && prev && (!quiebre || Math.hypot(p[0] - prev[0], p[1] - prev[1]) < Math.max(V.w, V.h) / 3)) ctx.lineTo(p[0], p[1]);
+    else if (p) ctx.moveTo(p[0], p[1]);
+    prev = p;
+  }
+  ctx.stroke();
+}
+function circulo(fn, n = 180) { const out = []; for (let k = 0; k <= n; k++) out.push(fn(k / n * 360)); return out; }
+function texto(t, X, Y, color, tam = 11, alin = "left") {
+  ctx.font = `${tam}px system-ui, sans-serif`; ctx.textAlign = alin; ctx.fillStyle = color;
+  ctx.shadowColor = "#000"; ctx.shadowBlur = 3; ctx.fillText(t, X, Y); ctx.shadowBlur = 0;
+}
+
+function pintarPanel(V, A) {
+  ctx.save(); ctx.beginPath(); ctx.rect(V.x0, V.y0, V.w, V.h); ctx.clip();
+  pintarFondo(V, A.sol);
+  const bajo = v => E.ver.suelo && v[2] < 0;
+  const alfaBajo = 0.18;
+  // grillas
+  if (E.ver.grilla) {
+    for (let alt = -80; alt <= 80; alt += 10) if (alt) trazo(V, circulo(az => dir(az, alt)), alt % 30 ? "rgba(120,170,140,.16)" : "rgba(120,170,140,.3)", 1);
+    for (let az = 0; az < 360; az += 15) { const l = []; for (let a = -90; a <= 90; a += 2) l.push(dir(az, a)); trazo(V, l, az % 45 ? "rgba(120,170,140,.14)" : "rgba(120,170,140,.28)", 1); }
+  }
+  if (E.ver.ecuador) {
+    trazo(V, circulo(a => mul(A.H, radec2v(a, 0))), "rgba(110,160,255,.5)", 1.2);
+    trazo(V, circulo(a => mul(A.HE, radec2v(a, 0))), "rgba(255,190,90,.55)", 1.2);
+    for (const [de, t] of [[90, "polo celeste norte"], [-90, "polo celeste sur"]]) {
+      const v = mul(A.H, [0, 0, de > 0 ? 1 : -1]), p = V.proj(v);
+      if (p) { ctx.fillStyle = "rgba(110,160,255,.8)"; ctx.fillRect(p[0] - 2, p[1] - 2, 4, 4); texto(t, p[0] + 5, p[1] - 4, "rgba(110,160,255,.8)", 10); }
+    }
+  }
+  // figuras de las constelaciones
+  if (E.ver.lineas) for (const [, tramos] of DATOS.L) for (const tr of tramos) {
+    const vs = []; for (let k = 0; k < tr.length; k += 2) vs.push(mul(A.M, radec2v(tr[k], tr[k + 1])));
+    const fuera = vs.every(bajo);
+    trazo(V, vs, fuera ? "rgba(120,150,210,.10)" : "rgba(120,150,210,.42)", 1);
+  }
+  // estrellas
+  const lim = A.lim, zoomMag = Math.log2(Math.max(1, E.zoom)) * 0.8, lim2 = lim + zoomMag;
+  const tam = m => Math.max(0.45, (lim2 + 1.2 - m) * 0.62) * Math.min(1.6, Math.sqrt(Math.min(V.w, V.h) / 700) + 0.15);
+  for (let i = 0; i < NS; i++) {
+    const m = SM[i]; if (m > lim2) break;
+    const v = A.est[i], p = V.proj(v); if (!p || p[0] < V.x0 || p[0] > V.x0 + V.w || p[1] < V.y0 || p[1] > V.y0 + V.h) continue;
+    const r = tam(m), c = SC[i], a = bajo(v) ? alfaBajo : clamp(0.35 + (lim2 - m) * 0.25, 0.35, 1);
+    if (m < 1.5) { const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], r * 3.5); g.addColorStop(0, `rgba(${c},${a * 0.35})`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], r * 3.5, 0, 7); ctx.fill(); }
+    ctx.fillStyle = `rgba(${c},${a})`; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill();
+    const n = DATOS.N[i];
+    puntos.push({ X: p[0], Y: p[1], tipo: "estrella", i, v });
+    if (E.ver.nombres && n && n[0] && m < (Math.min(V.w, V.h) < 520 ? 0.6 : 1.6) + zoomMag * 1.5 && !bajo(v)) texto(n[0], p[0] + r + 3, p[1] + 3, "rgba(225,215,180,.8)", 11);
+  }
+  // nombres de las constelaciones
+  const chico = Math.min(V.w, V.h) < 520;
+  if (E.ver.conste && (!chico || E.zoom > 1.6)) for (const [ab, nombre, ra, de] of DATOS.C) {
+    const v = mul(A.M, radec2v(ra, de)); if (bajo(v)) continue;
+    const p = V.proj(v); if (p) texto(nombre.toUpperCase(), p[0], p[1], "rgba(140,165,220,.55)", 10, "center");
+  }
+  // Sol, Luna y planetas
+  if (E.ver.planetas) for (const b of A.cuerpos) {
+    const p = V.proj(b.v); if (!p) continue;
+    const ab = bajo(b.v) ? 0.3 : 1;
+    ctx.globalAlpha = ab;
+    if (b.nombre === "Sol") {
+      const r = Math.max(7, V.radioPx(0.266 * R));
+      const g = ctx.createRadialGradient(p[0], p[1], r * 0.6, p[0], p[1], r * 3.2); g.addColorStop(0, "rgba(255,240,180,.6)"); g.addColorStop(1, "rgba(255,240,180,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], r * 3.2, 0, 7); ctx.fill();
+      ctx.fillStyle = "#fff3c4"; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill();
+      texto("Sol", p[0] + r + 4, p[1] + 4, "#ffe9a8", 12);
+    } else if (b.nombre === "Luna") {
+      const r = Math.max(7, V.radioPx(0.259 * R));
+      // hacia dónde está el sol, en la pantalla, visto desde la luna
+      const s = A.sol, dt = s[0] * b.v[0] + s[1] * b.v[1] + s[2] * b.v[2], t = [s[0] - dt * b.v[0], s[1] - dt * b.v[1], s[2] - dt * b.v[2]];
+      const tn = Math.hypot(...t) || 1, q = V.proj(b.v.map((c, j) => c + 0.01 * t[j] / tn));
+      const ang = q ? atan2(q[1] - p[1], q[0] - p[0]) : 0;
+      ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(ang);
+      ctx.fillStyle = "#2a2c33"; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+      ctx.fillStyle = "#f2efe4"; ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+      const xt = r * (1 - 2 * b.fase);
+      for (let k = 0; k <= 40; k++) { const a = Math.PI / 2 - k / 40 * Math.PI; ctx.lineTo(xt * cos(a), r * sin(a)); }
+      ctx.fill(); ctx.restore();
+      texto("Luna", p[0] + r + 4, p[1] + 4, "#eeeadc", 12);
+    } else {
+      const r = Math.max(1.6, (3 - b.mag) * 0.9 + 1.5);
+      if (b.mag > lim2 + 2.5) { ctx.globalAlpha = 1; continue; } // Urano y Neptuno se marcan aunque pidan prismáticos
+      ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill();
+      ctx.strokeStyle = b.color; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.arc(p[0], p[1], r + 3, 0, 7); ctx.stroke();
+      texto(b.nombre, p[0] + r + 5, p[1] + 4, b.color, 12);
+    }
+    ctx.globalAlpha = 1;
+    puntos.push({ X: p[0], Y: p[1], tipo: "cuerpo", b });
+  }
+  // horizonte y puntos cardinales
+  trazo(V, circulo(az => dir(az, 0), 360), "rgba(200,180,140,.6)", 1.3);
+  for (const [az, t] of [[0, "N"], [45, "NE"], [90, "E"], [135, "SE"], [180, "S"], [225, "SO"], [270, "O"], [315, "NO"]]) {
+    const p = V.proj(dir(az, -1.5)); if (p) texto(t, p[0], p[1] + 10, t.length === 1 ? "#e8c66a" : "rgba(232,198,106,.6)", t.length === 1 ? 14 : 11, "center");
+  }
+  const pc = V.proj(dir(0, 90)); if (pc && E.ver.grilla) texto("cénit", pc[0], pc[1] - 6, "rgba(160,200,170,.7)", 10, "center");
+  // borde del mapa
+  ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = 1;
+  if (!V.P.az) { const vs = []; for (let k = 0; k <= 180; k++) { const a = -Math.PI / 2 + k / 180 * Math.PI; vs.push([a, Math.PI]); } for (let k = 180; k >= 0; k--) { const a = -Math.PI / 2 + k / 180 * Math.PI; vs.push([a, -Math.PI]); }
+    ctx.beginPath(); vs.forEach(([p, l], k) => { const q = V.P.f(l, p), X = V.cx + V.s * q[0], Y = V.cy - V.s * q[1]; k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath(); ctx.stroke(); }
+  else if (V.P.cmax >= Math.PI / 2 && V.P.cmax < 3) { ctx.beginPath(); ctx.arc(V.cx, V.cy, V.s * V.P.f(V.P.cmax), 0, 7); ctx.stroke(); }
+  ctx.restore();
+}
+
+function astro() {               // todo lo que depende del lugar y el momento
+  const jd = JD(E.t), T = (jd - 2451545) / 36525, d = jd - 2451545;
+  const gmst = norm360(280.46061837 + 360.98564736629 * d + 0.000387933 * T * T - T ** 3 / 38710000);
+  const lst = norm360(gmst + E.lon);
+  const H = horizontal(lst * R, E.lat), P = precesion(T), M = mm(H, P);
+  const ecl = (23.439291 - 0.0130042 * T) * R, HE = mm(H, Rx(ecl));
+  const est = new Array(NS); for (let i = 0; i < NS; i++) est[i] = mul(M, [SV[3 * i], SV[3 * i + 1], SV[3 * i + 2]]);
+  const cs = cuerpos(jd).map(b => ({ ...b, v: mul(H, b.v) }));
+  // paralaje de la Luna: desde la superficie se ve más baja que desde el centro de la Tierra (hasta 1°)
+  const luna = cs.find(b => b.nombre === "Luna"), hp = asin(1 / luna.dist), alt = asin(luna.v[2]), alt2 = alt - asin(sin(hp) * cos(alt));
+  const az = atan2(luna.v[0], luna.v[1]); luna.v = [cos(alt2) * sin(az), cos(alt2) * cos(az), sin(alt2)];
+  const sol = cs.find(b => b.nombre === "Sol").v, altSol = asin(sol[2]) * D;
+  let lim = E.maglim;
+  if (E.ver.dia) lim = altSol > 0 ? -2 : altSol > -6 ? -1 + (-altSol / 6) * 2.5 : altSol > -12 ? 1.5 + (-altSol - 6) / 6 * 2 : altSol > -18 ? 3.5 + (-altSol - 12) / 6 * 2.5 : 6.5;
+  lim = Math.min(lim, E.maglim);
+  return { jd, lst, H, M, HE, est, cuerpos: cs, sol, altSol, lim };
+}
+
+function dibujar() {
+  pendiente = false; puntos = [];
+  const r = cv.getBoundingClientRect(); DPR = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * DPR) || cv.height !== Math.round(r.height * DPR)) { cv.width = Math.round(r.width * DPR); cv.height = Math.round(r.height * DPR); }
+  W = r.width; H = r.height;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = "#0b0d12"; ctx.fillRect(0, 0, W, H);
+  const A = astro(), claves = E.comparar ? E.paneles : [E.proy], n = claves.length;
+  const horiz = n === 1 || Math.min(W / n, H) >= Math.min(W, H / n), vistas = [];
+  claves.forEach((k, j) => {
+    const V = horiz ? vista(k, j * W / n, 0, W / n, H) : vista(k, 0, j * H / n, W, H / n);
+    pintarPanel(V, A); vistas.push(V);
+    if (n > 1) { ctx.strokeStyle = "#262b36"; ctx.beginPath(); horiz ? (ctx.moveTo(V.x0, 0), ctx.lineTo(V.x0, H)) : (ctx.moveTo(0, V.y0), ctx.lineTo(W, V.y0)); ctx.stroke(); }
+  });
+  dibujar.vistas = vistas;
+  ponerSelectoresPanel(vistas);
+  // la línea de abajo: hora, sideral, sol y luna
+  const luna = A.cuerpos.find(b => b.nombre === "Luna"), off = desfase(E.zona, E.t), hh = x => `${Math.floor(x / 15)}h ${String(Math.floor((x / 15 % 1) * 60)).padStart(2, "0")}m`;
+  const estadoSol = A.altSol > 0 ? "de día" : A.altSol > -6 ? "crepúsculo civil" : A.altSol > -12 ? "crepúsculo náutico" : A.altSol > -18 ? "crepúsculo astronómico" : "noche cerrada";
+  document.getElementById("estado").textContent =
+    `${aPared(E.t).replace("T", " ")} (UTC${off >= 0 ? "+" : "−"}${Math.floor(Math.abs(off) / 60)}${Math.abs(off) % 60 ? ":" + String(Math.abs(off) % 60).padStart(2, "0") : ""})  ·  hora sideral ${hh(A.lst)}  ·  ${E.lat.toFixed(2)}°, ${E.lon.toFixed(2)}°\n` +
+    `Sol a ${A.altSol.toFixed(1)}° (${estadoSol})  ·  Luna ${Math.round(luna.fase * 100)}% ${luna.creciente ? "creciente" : "menguante"}, a ${(asin(luna.v[2]) * D).toFixed(1)}°`;
+  if (document.activeElement !== document.getElementById("fecha")) document.getElementById("fecha").value = aPared(E.t);
+}
+
+function ponerSelectoresPanel(vistas) {
+  const cont = document.getElementById("paneles");
+  if (!E.comparar) { cont.innerHTML = ""; return; }
+  if (cont.children.length !== vistas.length) {
+    cont.innerHTML = "";
+    vistas.forEach((V, j) => {
+      const s = document.createElement("select"); s.className = "proy-panel";
+      for (const [k, P] of Object.entries(PROY)) s.add(new Option(P.nombre.split(" (")[0], k));
+      s.onchange = () => { E.paneles[j] = s.value; guardar(); pedir(); };
+      cont.appendChild(s);
+    });
+  }
+  vistas.forEach((V, j) => { const s = cont.children[j]; s.value = E.paneles[j]; s.style.left = (V.x0 + 8) + "px"; s.style.top = (V.y0 + 8) + "px"; });
+}
+
+const pedir = () => { if (!pendiente) { pendiente = true; requestAnimationFrame(dibujar); } };
+
+// ---------- controles ----------
+const $ = id => document.getElementById(id);
+const selLugar = $("lugar");
+LUGARES.forEach(([n], k) => selLugar.add(new Option(n, k)));
+selLugar.add(new Option("otro (coordenadas)", "otro"));
+const zonas = (() => { try { return Intl.supportedValuesOf("timeZone"); } catch (e) { return [...new Set(LUGARES.map(l => l[3]))]; } })();
+if (!zonas.includes("UTC")) zonas.unshift("UTC");
+zonas.forEach(z => $("zona").add(new Option(z.replace(/_/g, " "), z)));
+function sincronizarLugar() {
+  const k = LUGARES.findIndex(l => Math.abs(l[1] - E.lat) < 0.005 && Math.abs(l[2] - E.lon) < 0.005);
+  selLugar.value = k >= 0 ? k : "otro"; $("lat").value = E.lat; $("lon").value = E.lon; $("zona").value = E.zona;
+}
+selLugar.onchange = () => { const l = LUGARES[selLugar.value]; if (!l) return; [, E.lat, E.lon, E.zona] = l; sincronizarLugar(); guardar(); pedir(); };
+$("lat").onchange = () => { E.lat = clamp(+$("lat").value || 0, -90, 90); sincronizarLugar(); guardar(); pedir(); };
+$("lon").onchange = () => { E.lon = ((+$("lon").value || 0) + 540) % 360 - 180; sincronizarLugar(); guardar(); pedir(); };
+$("zona").onchange = () => { E.zona = $("zona").value; guardar(); pedir(); };
+$("fecha").onchange = () => { const t = dePared($("fecha").value); if (t != null && isFinite(t)) { E.t = t; pedir(); } };
+$("ahora").onclick = () => { E.t = Date.now(); pedir(); };
+document.querySelectorAll("[data-paso]").forEach(b => b.onclick = () => { E.t += +b.dataset.paso; pedir(); });
+$("velocidad").value = E.velocidad; $("velocidad").onchange = () => { E.velocidad = +$("velocidad").value; guardar(); };
+let ultimo = 0;
+function correr(ts) { if (!E.play) return; if (ultimo) E.t += (ts - ultimo) / 1000 * E.velocidad * 1000; ultimo = ts; dibujar(); requestAnimationFrame(correr); }
+$("play").onclick = () => { E.play = !E.play; $("play").textContent = E.play ? "❚❚" : "▶"; $("play").classList.toggle("activo", E.play); ultimo = 0; if (E.play) requestAnimationFrame(correr); };
+
+for (const [k, P] of Object.entries(PROY)) $("proy").add(new Option(P.nombre, k));
+$("proy").value = E.proy;
+$("proy").onchange = () => { const antes = PROY[E.proy].az; E.proy = $("proy").value; if (PROY[E.proy].az !== antes) { E.alt0 = PROY[E.proy].az ? 90 : 0; E.zoom = 1; } guardar(); pedir(); };
+$("comparar").checked = E.comparar;
+$("comparar").onchange = () => { E.comparar = $("comparar").checked; $("proy").disabled = E.comparar; guardar(); pedir(); };
+$("proy").disabled = E.comparar;
+document.querySelectorAll("[data-mirar]").forEach(b => b.onclick = () => {
+  const m = b.dataset.mirar;
+  if (m === "cenit") { E.alt0 = 90; E.az0 = E.lat < 0 ? 180 : 0; } else { E.az0 = +m; E.alt0 = PROY[E.comparar ? E.paneles[0] : E.proy].az ? 30 : 0; }
+  guardar(); pedir();
+});
+$("masz").onclick = () => { E.zoom = clamp(E.zoom * 1.4, 0.3, 60); pedir(); };
+$("menos").onclick = () => { E.zoom = clamp(E.zoom / 1.4, 0.3, 60); pedir(); };
+for (const k of Object.keys(E.ver)) { const c = $("c-" + k); c.checked = E.ver[k]; c.onchange = () => { E.ver[k] = c.checked; guardar(); pedir(); }; }
+$("maglim").value = E.maglim; $("maglim-v").textContent = E.maglim;
+$("maglim").oninput = () => { E.maglim = +$("maglim").value; $("maglim-v").textContent = E.maglim; guardar(); pedir(); };
+$("mas").onclick = () => { document.body.classList.toggle("todo"); pedir(); };
+
+// arrastrar para mirar, rueda o pellizco para acercar, clic para saber qué es
+const toques = new Map(); let arrastre = null, pellizco = null, movido = false;
+cv.addEventListener("pointerdown", e => {
+  cv.setPointerCapture(e.pointerId); toques.set(e.pointerId, [e.clientX, e.clientY]); movido = false;
+  if (toques.size === 1) arrastre = { x: e.clientX, y: e.clientY, az0: E.az0, alt0: E.alt0 };
+  if (toques.size === 2) { const [a, b] = [...toques.values()]; pellizco = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom: E.zoom }; arrastre = null; }
+});
+cv.addEventListener("pointermove", e => {
+  if (!toques.has(e.pointerId)) return mostrarFicha(e);
+  toques.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pellizco && toques.size === 2) { const [a, b] = [...toques.values()]; E.zoom = clamp(pellizco.zoom * Math.hypot(a[0] - b[0], a[1] - b[1]) / pellizco.d, 0.3, 60); pedir(); return; }
+  if (!arrastre) return;
+  const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y; if (Math.hypot(dx, dy) > 3) movido = true;
+  const V = (dibujar.vistas || [])[0]; if (!V) return;
+  const grado = D / V.s;
+  E.alt0 = clamp(arrastre.alt0 + dy * grado, -90, 90);
+  const ca = Math.max(0.25, cos(E.alt0 * R));
+  E.az0 = norm360(arrastre.az0 - dx * grado / ca);
+  cv.classList.add("arrastrando"); pedir();
+});
+const soltar = e => {
+  toques.delete(e.pointerId); if (toques.size < 2) pellizco = null;
+  if (arrastre && !movido && e.type === "pointerup") mostrarFicha(e, true);
+  if (!toques.size) { arrastre = null; cv.classList.remove("arrastrando"); guardar(); }
+};
+cv.addEventListener("pointerup", soltar); cv.addEventListener("pointercancel", soltar);
+cv.addEventListener("wheel", e => { e.preventDefault(); E.zoom = clamp(E.zoom * Math.exp(-e.deltaY * 0.0015), 0.3, 60); pedir(); }, { passive: false });
+cv.addEventListener("pointerleave", () => { if (!toques.size) $("ficha").style.display = "none"; });
+
+function mostrarFicha(e, fijo) {
+  const r = cv.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top;
+  let mejor = null, dm = fijo ? 18 : 10;
+  for (const p of puntos) { const d = Math.hypot(p.X - X, p.Y - Y); if (d < dm || (p.tipo === "cuerpo" && d < dm + 6 && (!mejor || mejor.tipo !== "cuerpo"))) { dm = d; mejor = p; } }
+  const f = $("ficha");
+  if (!mejor) { f.style.display = "none"; return; }
+  const v = mejor.v || mejor.b.v, alt = asin(v[2]) * D, az = norm360(atan2(v[0], v[1]) * D);
+  let t;
+  if (mejor.tipo === "estrella") {
+    const n = DATOS.N[mejor.i] || ["", ""], ra = DATOS.S[4 * mejor.i], de = DATOS.S[4 * mejor.i + 1];
+    t = `<b>${n[0] || n[1] || "estrella sin nombre"}</b>${n[0] && n[1] ? "  " + n[1] : ""}\nmagnitud ${SM[mejor.i].toFixed(2)}\nAR ${(ra / 15).toFixed(2)} h  ·  Dec ${de.toFixed(1)}° (J2000)`;
+  } else {
+    const b = mejor.b;
+    t = `<b>${b.nombre}</b>` + (b.nombre === "Luna" ? `\niluminada ${Math.round(b.fase * 100)}%, ${b.creciente ? "creciente" : "menguante"}\na ${Math.round(b.dist * 6378).toLocaleString("es")} km`
+      : b.nombre === "Sol" ? `\na ${b.dist.toFixed(4)} UA` : `\na ${b.dist.toFixed(2)} UA de la Tierra`);
+  }
+  f.innerHTML = t + `\naltura ${alt.toFixed(1)}°  ·  acimut ${az.toFixed(1)}°` + (alt < 0 ? "  (bajo el horizonte)" : "");
+  f.style.display = "block";
+  f.style.left = Math.min(X + 14, r.width - f.offsetWidth - 6) + "px"; f.style.top = Math.min(Y + 14, r.height - f.offsetHeight - 6) + "px";
+}
+
+addEventListener("resize", pedir);
+sincronizarLugar();
+dibujar();
+</script>
+</body>
+</html>

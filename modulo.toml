@@ -1,0 +1,13 @@
+nombre = "cielo"
+descripcion = "el cielo de cualquier lugar y momento, en ocho proyecciones: estrellas, constelaciones, Sol, Luna y planetas"
+
+[app]
+nombre = "cielo"
+pagina = ["cielo.py", "--pagina"]
+
+# nada fuera de su carpeta: los datos van dentro de app.html y la página calcula todo sin red
+[permisos]
+leer = []
+escribir = []
+red = false
+ordenes = []
