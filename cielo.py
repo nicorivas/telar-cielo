@@ -69,7 +69,7 @@ def armar():
 
 if __name__ == "__main__":
     if "--pagina" in sys.argv:
-        print(json.dumps({"titulo": "cielo", "subtitulo": "el cielo de cualquier lugar y momento, en varias proyecciones",
+        print(json.dumps({"titulo": "cielo", "subtitulo": "el cielo de cualquier lugar y momento, en catorce proyecciones y en carta astral",
                           "bloques": [{"lienzo": {"archivo": str(AQUI / "app.html"), "alto": "lleno"}}]}, ensure_ascii=False))
     elif sys.argv[1:2] == ["armar"]:
         armar()
