@@ -9,9 +9,13 @@ que abre una app en el panel.
   con su zona horaria.
 - **Momento**: fecha y hora en esa zona, «ahora», pasos de una hora y un día, y el tiempo corriendo (de 1 min/s a
   1 día/s; el día sideral deja las estrellas quietas y mueve el Sol, la Luna y los planetas).
-- **Proyecciones**: estereográfica (la del astrolabio), equidistante (ojo de pez), Lambert de igual área,
-  ortográfica, gnomónica (los círculos máximos salen rectos: así se trazan los meteoros), Mollweide, Hammer-Aitoff
-  y equirectangular. «Comparar» pone tres lado a lado, cada una con su selector.
+- **Proyecciones**, catorce. Centradas en un punto: estereográfica (la del astrolabio), ojo de pez (equidistante),
+  Lambert de igual área, ortográfica y gnomónica (los círculos máximos salen rectos: así se trazan los meteoros).
+  De todo el cielo: Mollweide, Hammer-Aitoff, Natural Earth II, equirectangular, Miller, cónica equidistante
+  (paralelos de 20° y 60°), Mollweide interrumpida (dos lóbulos arriba, tres abajo), hemisferios de Mollweide y
+  Peirce quincuncial (conforme, en un cuadrado: con el cénit al centro, el cielo visible es el rombo y el suelo queda en
+  las cuatro esquinas). Las del mapa de la Tierra se aplican en el marco de la vista: su «ecuador» es el horizonte
+  cuando se mira al frente. «Comparar» pone tres lado a lado, cada una con su selector.
 - **Mirar**: arrastrar mueve la vista, la rueda o el pellizco acercan, y los botones apuntan al cénit o a un punto
   cardinal. El cielo se ve desde adentro: mirando hacia arriba con el norte arriba, el este queda a la izquierda.
 - **Capas**: figuras y nombres de las constelaciones, estrellas con nombre, Sol, Luna con su fase y planetas,
@@ -38,6 +42,13 @@ CC BY 4.0, de Microsoft; el recorte necesita `fontTools` y `brotli` al armar).
   Júpiter, Saturno y Urano, y la paralaje de la Luna (hasta 1°). Sin refracción.
 
 ## Cuánto se puede confiar
+
+Las proyecciones: las inversas de Miller, la cónica y las interrumpidas vuelven al punto de partida con un error de
+1e-14. Peirce sale de la integral elíptica ∫dt/√(1+t⁴) con Carlson RF en complejos, medida contra cuadratura numérica
+(1e-8 o mejor, también cerca de las esquinas); en el horizonte justo, un argumento cae sobre el corte de la raíz y se
+evalúa apenas dentro del disco. Natural Earth II y Peirce no tienen inversa, así que su cielo y su suelo se pintan con
+una malla de 3° en vez de píxel a píxel.
+
 
 Medido contra eventos conocidos: en el eclipse total del 8-abr-2024 en Dallas (18:42 UTC) el Sol y la Luna quedan
 a 0,03° y el Sol a 64,6° de altura; la conjunción de Júpiter y Saturno del 21-dic-2020 da 5,9′ (fue 6,1′); la luna
