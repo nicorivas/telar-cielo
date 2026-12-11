@@ -18,6 +18,15 @@ que abre una app en el panel.
   la grilla de altura y acimut, el ecuador celeste con los polos y la eclíptica, el suelo, la luz del día (el sol
   apaga las estrellas según su altura) y la magnitud límite. Un clic en un objeto dice qué es y dónde está.
 
+## La interfaz
+
+El cielo ocupa toda la página. Arriba a la izquierda, en texto, dicen el lugar, la fecha y cómo están el Sol y la Luna
+(un clic abre lo suyo). Abajo, una barra de íconos: lugar, fecha y hora, correr el tiempo (o la barra espaciadora),
+proyección, comparar, qué se ve, hacia dónde mirar, alejar y acercar. Cada ícono abre una tarjeta; Esc o un clic en el
+cielo la cierra. El estilo es el de shadcn/ui (zinc, oscuro), escrito en CSS propio porque el lienzo no tiene red ni
+React; los íconos son Codicons, la letra de íconos de telar, recortada a los que se usan (`datos/codicon.ttf`,
+CC BY 4.0, de Microsoft; el recorte necesita `fontTools` y `brotli` al armar).
+
 ## Cómo está hecho
 
 - `cielo.py armar` junta `web/plantilla.html` con los datos de `datos/` y escribe `app.html` (250 KB): el lienzo

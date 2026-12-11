@@ -5,92 +5,179 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cielo</title>
 <style>
-  :root { color-scheme: dark; --fondo:#0b0d12; --panel:#12151c; --borde:#262b36; --texto:#d8dce4; --tenue:#8a92a3; --acento:#e8c66a; }
+  @font-face { font-family: iconos; src: url("data:font/woff2;base64,/*ICONOS*/") format("woff2"); }
+  /* el lenguaje de shadcn/ui (zinc, oscuro), en CSS propio: el lienzo no tiene red ni React */
+  :root {
+    color-scheme: dark;
+    --bg: #09090b; --pop: rgba(9, 9, 11, .86); --borde: #27272a; --acento: #27272a; --texto: #fafafa;
+    --tenue: #a1a1aa; --anillo: #52525b; --radio: 8px; --sombra: 0 10px 30px -10px rgba(0, 0, 0, .7);
+  }
   * { box-sizing: border-box; }
-  html, body { margin:0; height:100%; background:var(--fondo); color:var(--texto); font:13px/1.35 system-ui, sans-serif; }
-  body { display:flex; flex-direction:column; overflow:hidden; }
-  #barra { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:8px 10px; background:var(--panel); border-bottom:1px solid var(--borde); }
-  .grupo { display:flex; gap:5px; align-items:center; flex-wrap:wrap; }
-  .grupo > b { color:var(--tenue); font-weight:500; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
-  select, input, button { font:inherit; color:var(--texto); background:#1a1e27; border:1px solid var(--borde); border-radius:5px; padding:3px 6px; }
-  input[type=number] { width:76px; }
-  button { cursor:pointer; }
-  button:hover { border-color:#3b4252; }
-  button.activo { border-color:var(--acento); color:var(--acento); }
-  input[type=range] { padding:0; width:90px; }
-  label.chk { display:flex; gap:3px; align-items:center; color:var(--tenue); cursor:pointer; }
-  label.chk input { margin:0; }
-  #lienzo { position:relative; flex:1; min-height:0; }
-  canvas { display:block; width:100%; height:100%; touch-action:none; cursor:grab; }
-  canvas.arrastrando { cursor:grabbing; }
-  #estado { position:absolute; left:10px; bottom:8px; color:var(--tenue); font-size:12px; pointer-events:none; text-shadow:0 0 4px #000; white-space:pre; }
-  #ficha { position:absolute; display:none; background:rgba(18,21,28,.94); border:1px solid var(--borde); border-radius:6px; padding:6px 9px; font-size:12px; pointer-events:none; white-space:pre; }
-  #ficha b { color:var(--acento); }
-  .proy-panel { position:absolute; top:8px; font-size:12px; }
-  #mas { display:none; }
-  @media (max-width: 700px) { .opcional { display:none; } #mas { display:inline-block; } body.todo .opcional { display:flex; } }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--texto); overflow: hidden;
+    font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  .i { font-family: iconos, telar-iconos; font-style: normal; font-weight: normal; font-size: 16px; line-height: 1; display: inline-block; }
+  #lienzo { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas.arrastrando { cursor: grabbing; }
+  .vidrio { background: var(--pop); border: 1px solid var(--borde); border-radius: 12px; box-shadow: var(--sombra);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+
+  /* cabecera: dónde y cuándo, en texto; un clic abre lo suyo */
+  #cabeza { position: absolute; left: 14px; top: 12px; display: flex; flex-direction: column; gap: 1px; pointer-events: none; }
+  #cabeza button { all: unset; pointer-events: auto; cursor: pointer; text-shadow: 0 1px 6px #000; }
+  #t-lugar { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  #t-fecha { font-size: 13px; color: #e4e4e7; font-variant-numeric: tabular-nums; }
+  #t-astro { font-size: 12px; color: var(--tenue); text-shadow: 0 1px 6px #000; font-variant-numeric: tabular-nums; }
+  #cabeza button:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--anillo); }
+
+  /* la barra de abajo */
+  #dock { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; }
+  .sep { width: 1px; height: 20px; background: var(--borde); margin: 0 4px; }
+  .fantasma { all: unset; box-sizing: border-box; height: 34px; min-width: 34px; padding: 0 9px; border-radius: 6px; display: inline-flex;
+    align-items: center; justify-content: center; gap: 6px; color: var(--tenue); cursor: pointer; position: relative; white-space: nowrap; }
+  .fantasma:hover, .fantasma[aria-expanded="true"], .fantasma.activo { background: var(--acento); color: var(--texto); }
+  .fantasma:focus-visible { outline: 2px solid var(--anillo); outline-offset: 1px; }
+  [data-tip]:hover::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+    background: var(--texto); color: var(--bg); font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; }
+  [aria-expanded="true"][data-tip]:hover::after { display: none; }
+
+  /* las tarjetas que abre la barra */
+  .pop { position: absolute; bottom: 66px; width: 300px; padding: 14px; display: none; flex-direction: column; gap: 12px; }
+  .pop.abierto { display: flex; animation: entra .12s ease-out; }
+  @keyframes entra { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+  .pop h4 { margin: 0; font-size: 14px; font-weight: 600; }
+  .pop .sub { color: var(--tenue); font-size: 12px; margin-top: -9px; }
+  .campo { display: flex; flex-direction: column; gap: 5px; }
+  .campo > span { font-size: 12px; color: var(--tenue); }
+  .fila { display: flex; gap: 6px; align-items: center; }
+  .fila > * { flex: 1; }
+  select, input[type=number], input[type=datetime-local] { width: 100%; height: 34px; padding: 0 10px; font: inherit; color: var(--texto);
+    background: transparent; border: 1px solid var(--borde); border-radius: 6px; outline: none; }
+  select:focus, input:focus { border-color: var(--anillo); box-shadow: 0 0 0 3px rgba(82, 82, 91, .35); }
+  select option { background: #18181b; }
+  .boton { all: unset; box-sizing: border-box; height: 32px; padding: 0 10px; border: 1px solid var(--borde); border-radius: 6px; display: inline-flex;
+    align-items: center; justify-content: center; gap: 6px; cursor: pointer; font-size: 12px; color: var(--texto); }
+  .boton:hover { background: var(--acento); }
+  .grupo { display: flex; border: 1px solid var(--borde); border-radius: 6px; overflow: hidden; }
+  .grupo button { all: unset; flex: 1; text-align: center; height: 30px; font-size: 12px; color: var(--tenue); cursor: pointer; border-left: 1px solid var(--borde); }
+  .grupo button:first-child { border-left: 0; }
+  .grupo button:hover { color: var(--texto); background: rgba(39, 39, 42, .6); }
+  .grupo button.activo { background: var(--acento); color: var(--texto); }
+  input[type=range] { width: 100%; accent-color: #e4e4e7; height: 18px; margin: 0; }
+  .lista { display: flex; flex-direction: column; gap: 2px; margin: 0 -6px; }
+  .opcion { all: unset; display: grid; grid-template-columns: 18px 1fr; gap: 2px 8px; padding: 7px 8px; border-radius: 6px; cursor: pointer; }
+  .opcion:hover { background: rgba(39, 39, 42, .6); }
+  .opcion .i { font-size: 14px; color: transparent; grid-row: span 2; margin-top: 1px; }
+  .opcion.activo .i { color: var(--texto); }
+  .opcion b { font-weight: 500; font-size: 13px; }
+  .opcion small { color: var(--tenue); font-size: 12px; }
+  .interruptor { display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; }
+  .interruptor input { appearance: none; width: 32px; height: 18px; border-radius: 9px; background: var(--acento); position: relative; margin: 0;
+    cursor: pointer; flex: none; transition: background .15s; }
+  .interruptor input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--bg); transition: left .15s; }
+  .interruptor input:checked { background: var(--texto); }
+  .interruptor input:checked::after { left: 16px; }
+  hr { border: 0; border-top: 1px solid var(--borde); margin: 0 -14px; }
+  .rosa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .rosa .boton { height: 36px; }
+  .valor { color: var(--tenue); font-variant-numeric: tabular-nums; font-size: 12px; }
+
+  /* comparar: el selector de cada panel */
+  .proy-panel { position: absolute; top: 10px; width: auto; height: 28px; font-size: 12px; background: var(--pop); backdrop-filter: blur(8px); }
+
+  #ficha { position: absolute; display: none; padding: 8px 10px; font-size: 12px; pointer-events: none; white-space: pre; border-radius: 8px; line-height: 1.5; }
+  #ficha b { font-size: 13px; font-weight: 600; }
+  #ficha span { color: var(--tenue); }
+
+  @media (max-width: 560px) {
+    #dock { bottom: 8px; } .fantasma { min-width: 32px; padding: 0 6px; } .sep { margin: 0 1px; }
+    #proy-corto { display: none; }
+    .pop { left: 8px !important; right: 8px; width: auto; bottom: 58px; }
+    [data-tip]:hover::after { display: none; }
+  }
 </style>
 </head>
 <body>
-<div id="barra">
-  <div class="grupo">
-    <b>Lugar</b>
-    <select id="lugar"></select>
-    <input id="lat" type="number" step="0.01" min="-90" max="90" title="latitud (° norte)">
-    <input id="lon" type="number" step="0.01" min="-180" max="180" title="longitud (° este)">
-  </div>
-  <div class="grupo">
-    <b>Momento</b>
-    <input id="fecha" type="datetime-local" step="60">
-    <select id="zona" title="zona horaria" style="max-width:150px"></select>
-    <button id="ahora" title="ahora">ahora</button>
-    <button data-paso="-86400000" title="un día antes">−1 d</button>
-    <button data-paso="-3600000" title="una hora antes">−1 h</button>
-    <button data-paso="3600000" title="una hora después">+1 h</button>
-    <button data-paso="86400000" title="un día después">+1 d</button>
-    <button id="play" title="hacer correr el tiempo">▶</button>
-    <select id="velocidad" title="cuánto tiempo pasa por segundo">
-      <option value="60">1 min/s</option>
-      <option value="600" selected>10 min/s</option>
-      <option value="3600">1 h/s</option>
-      <option value="86164">1 día sideral/s</option>
-      <option value="86400">1 día/s</option>
-    </select>
-  </div>
-  <div class="grupo">
-    <b>Proyección</b>
-    <select id="proy"></select>
-    <label class="chk" title="tres proyecciones lado a lado"><input type="checkbox" id="comparar">comparar</label>
-  </div>
-  <button id="mas">más…</button>
-  <div class="grupo opcional">
-    <b>Mirar</b>
-    <button data-mirar="cenit">cénit</button>
-    <button data-mirar="0">N</button>
-    <button data-mirar="90">E</button>
-    <button data-mirar="180">S</button>
-    <button data-mirar="270">O</button>
-    <button id="menos" title="alejar">−</button>
-    <button id="masz" title="acercar">+</button>
-  </div>
-  <div class="grupo opcional">
-    <b>Ver</b>
-    <label class="chk"><input type="checkbox" id="c-lineas" checked>figuras</label>
-    <label class="chk"><input type="checkbox" id="c-conste" checked>constelaciones</label>
-    <label class="chk"><input type="checkbox" id="c-nombres" checked>estrellas</label>
-    <label class="chk"><input type="checkbox" id="c-planetas" checked>Sol, Luna y planetas</label>
-    <label class="chk"><input type="checkbox" id="c-grilla">altura y acimut</label>
-    <label class="chk"><input type="checkbox" id="c-ecuador">ecuador y eclíptica</label>
-    <label class="chk"><input type="checkbox" id="c-suelo" checked>suelo</label>
-    <label class="chk" title="el sol apaga las estrellas"><input type="checkbox" id="c-dia" checked>luz del día</label>
-    <label class="chk" title="magnitud límite">mag <input type="range" id="maglim" min="1" max="6.5" step="0.1" value="5.5"><span id="maglim-v">5.5</span></label>
-  </div>
-</div>
 <div id="lienzo">
   <canvas id="cv"></canvas>
   <div id="paneles"></div>
-  <div id="estado"></div>
-  <div id="ficha"></div>
+  <div id="cabeza">
+    <button id="t-lugar" data-abre="lugar"></button>
+    <button id="t-fecha" data-abre="momento"></button>
+    <div id="t-astro"></div>
+  </div>
+  <div id="ficha" class="vidrio"></div>
+
+  <div id="dock" class="vidrio">
+    <button class="fantasma" data-pop="lugar" data-tip="lugar"><i class="i">&#xeb1a;</i></button>
+    <button class="fantasma" data-pop="momento" data-tip="fecha y hora"><i class="i">&#xeab0;</i></button>
+    <button class="fantasma" id="play" data-tip="hacer correr el tiempo"><i class="i">&#xeb2c;</i></button>
+    <div class="sep"></div>
+    <button class="fantasma" data-pop="proy" data-tip="proyección"><i class="i">&#xec05;</i><span id="proy-corto"></span></button>
+    <button class="fantasma" id="comparar" data-tip="comparar tres"><i class="i">&#xeb56;</i></button>
+    <button class="fantasma" data-pop="capas" data-tip="qué se ve"><i class="i">&#xebd2;</i></button>
+    <button class="fantasma" data-pop="mirar" data-tip="hacia dónde mirar"><i class="i">&#xebd5;</i></button>
+    <div class="sep"></div>
+    <button class="fantasma" id="menos" data-tip="alejar"><i class="i">&#xeb82;</i></button>
+    <button class="fantasma" id="masz" data-tip="acercar"><i class="i">&#xeb81;</i></button>
+  </div>
+
+  <div class="pop vidrio" id="pop-lugar">
+    <h4>Lugar</h4>
+    <div class="campo"><span>Ciudad</span><select id="lugar"></select></div>
+    <div class="fila">
+      <label class="campo"><span>Latitud</span><input id="lat" type="number" step="0.01" min="-90" max="90"></label>
+      <label class="campo"><span>Longitud</span><input id="lon" type="number" step="0.01" min="-180" max="180"></label>
+    </div>
+    <div class="campo"><span>Zona horaria</span><select id="zona"></select></div>
+  </div>
+
+  <div class="pop vidrio" id="pop-momento">
+    <h4>Fecha y hora</h4>
+    <div class="fila"><input id="fecha" type="datetime-local" step="60"><button class="boton" id="ahora" style="flex:none"><i class="i">&#xea82;</i>ahora</button></div>
+    <div class="campo"><span>Hora del día <b class="valor" id="hora-v"></b></span><input type="range" id="hora" min="0" max="1439" step="1"></div>
+    <div class="grupo" id="pasos">
+      <button data-paso="-86400000">−1 d</button><button data-paso="-3600000">−1 h</button>
+      <button data-paso="3600000">+1 h</button><button data-paso="86400000">+1 d</button>
+    </div>
+    <div class="campo"><span>Al correr, cada segundo pasa</span>
+      <div class="grupo" id="velocidad">
+        <button data-v="60">1 min</button><button data-v="600">10 min</button><button data-v="3600">1 h</button>
+        <button data-v="86164" title="las estrellas quedan quietas">1 día sid.</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="pop vidrio" id="pop-proy">
+    <h4>Proyección</h4>
+    <div class="sub">Cómo se aplana la esfera del cielo.</div>
+    <div class="lista" id="lista-proy"></div>
+  </div>
+
+  <div class="pop vidrio" id="pop-capas">
+    <h4>Qué se ve</h4>
+    <label class="interruptor">Figuras de las constelaciones<input type="checkbox" id="c-lineas"></label>
+    <label class="interruptor">Nombres de las constelaciones<input type="checkbox" id="c-conste"></label>
+    <label class="interruptor">Nombres de las estrellas<input type="checkbox" id="c-nombres"></label>
+    <label class="interruptor">Sol, Luna y planetas<input type="checkbox" id="c-planetas"></label>
+    <hr>
+    <label class="interruptor">Altura y acimut<input type="checkbox" id="c-grilla"></label>
+    <label class="interruptor">Ecuador celeste y eclíptica<input type="checkbox" id="c-ecuador"></label>
+    <label class="interruptor">Suelo<input type="checkbox" id="c-suelo"></label>
+    <label class="interruptor">Luz del día<input type="checkbox" id="c-dia"></label>
+    <hr>
+    <div class="campo"><span>Estrellas hasta magnitud <b class="valor" id="maglim-v"></b></span><input type="range" id="maglim" min="1" max="6.5" step="0.1"></div>
+  </div>
+
+  <div class="pop vidrio" id="pop-mirar">
+    <h4>Mirar hacia</h4>
+    <div class="rosa">
+      <button class="boton" data-mirar="315">NO</button><button class="boton" data-mirar="0">N</button><button class="boton" data-mirar="45">NE</button>
+      <button class="boton" data-mirar="270">O</button><button class="boton" data-mirar="cenit"><i class="i">&#xebf8;</i></button><button class="boton" data-mirar="90">E</button>
+      <button class="boton" data-mirar="225">SO</button><button class="boton" data-mirar="180">S</button><button class="boton" data-mirar="135">SE</button>
+    </div>
+    <div class="sub" style="margin-top:0">Arrastra el cielo para mirar; la rueda o el pellizco acercan.</div>
+  </div>
 </div>
 <script>
 const DATOS = /*DATOS*/null;
@@ -281,8 +368,9 @@ const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[
 
 function vista(clave, x0, y0, w, h) { // una proyección puesta en un rectángulo de la pantalla
   const P = PROY[clave], f = dir(E.az0, E.alt0), u = dir(E.az0, E.alt0 + 90), r = cruz(f, u);
-  const cx = x0 + w / 2, cy = y0 + h / 2;
-  const s = P.az ? (Math.min(w, h) / 2 - 6) / P.f(P.base / 2 * R) * E.zoom : Math.min((w - 12) / P.w, (h - 12) / P.h) * E.zoom;
+  const util = y0 + h >= H - 1 ? h - 58 : h;  // el panel de abajo deja sitio para la barra
+  const cx = x0 + w / 2, cy = y0 + util / 2;
+  const s = P.az ? (Math.min(w, util) / 2 - 8) / P.f(P.base / 2 * R) * E.zoom : Math.min((w - 16) / P.w, (util - 16) / P.h) * E.zoom;
   const V = { P, clave, x0, y0, w, h, cx, cy, s, f, u, r };
   V.proj = v => {   // vector (este, norte, arriba) → [X, Y] o null
     const x = v[0] * r[0] + v[1] * r[1] + v[2] * r[2], y = v[0] * u[0] + v[1] * u[1] + v[2] * u[2], z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2];
@@ -487,37 +575,80 @@ function dibujar() {
   });
   dibujar.vistas = vistas;
   ponerSelectoresPanel(vistas);
-  // la línea de abajo: hora, sideral, sol y luna
-  const luna = A.cuerpos.find(b => b.nombre === "Luna"), off = desfase(E.zona, E.t), hh = x => `${Math.floor(x / 15)}h ${String(Math.floor((x / 15 % 1) * 60)).padStart(2, "0")}m`;
-  const estadoSol = A.altSol > 0 ? "de día" : A.altSol > -6 ? "crepúsculo civil" : A.altSol > -12 ? "crepúsculo náutico" : A.altSol > -18 ? "crepúsculo astronómico" : "noche cerrada";
-  document.getElementById("estado").textContent =
-    `${aPared(E.t).replace("T", " ")} (UTC${off >= 0 ? "+" : "−"}${Math.floor(Math.abs(off) / 60)}${Math.abs(off) % 60 ? ":" + String(Math.abs(off) % 60).padStart(2, "0") : ""})  ·  hora sideral ${hh(A.lst)}  ·  ${E.lat.toFixed(2)}°, ${E.lon.toFixed(2)}°\n` +
-    `Sol a ${A.altSol.toFixed(1)}° (${estadoSol})  ·  Luna ${Math.round(luna.fase * 100)}% ${luna.creciente ? "creciente" : "menguante"}, a ${(asin(luna.v[2]) * D).toFixed(1)}°`;
-  if (document.activeElement !== document.getElementById("fecha")) document.getElementById("fecha").value = aPared(E.t);
+  // la cabecera: dónde, cuándo, y cómo están el Sol y la Luna
+  const luna = A.cuerpos.find(b => b.nombre === "Luna"), off = desfase(E.zona, E.t);
+  const estadoSol = A.altSol > 0 ? "de día" : A.altSol > -6 ? "crepúsculo civil" : A.altSol > -12 ? "crepúsculo náutico" : A.altSol > -18 ? "crepúsculo astronómico" : "noche";
+  const lugar = LUGARES.find(l => Math.abs(l[1] - E.lat) < 0.005 && Math.abs(l[2] - E.lon) < 0.005);
+  const gms = (x, p, n) => `${Math.abs(x).toFixed(2)}° ${x >= 0 ? p : n}`;
+  $("t-lugar").textContent = lugar ? lugar[0] : `${gms(E.lat, "N", "S")}, ${gms(E.lon, "E", "O")}`;
+  const pared = new Date(E.t + off * 60000);
+  const fecha = pared.toLocaleDateString("es-CL", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  const zona = `UTC${off >= 0 ? "+" : "−"}${Math.floor(Math.abs(off) / 60)}${Math.abs(off) % 60 ? ":" + String(Math.abs(off) % 60).padStart(2, "0") : ""}`;
+  $("t-fecha").textContent = `${fecha} · ${aPared(E.t).slice(11)} ${zona}`;
+  $("t-astro").textContent = `Sol ${A.altSol.toFixed(0)}°, ${estadoSol} · Luna ${Math.round(luna.fase * 100)} % ${luna.creciente ? "creciente" : "menguante"}`;
+  if (document.activeElement !== $("fecha")) $("fecha").value = aPared(E.t);
+  const min = pared.getUTCHours() * 60 + pared.getUTCMinutes();
+  if (document.activeElement !== $("hora")) $("hora").value = min;
+  $("hora-v").textContent = aPared(E.t).slice(11);
 }
 
 function ponerSelectoresPanel(vistas) {
-  const cont = document.getElementById("paneles");
+  const cont = $("paneles");
   if (!E.comparar) { cont.innerHTML = ""; return; }
   if (cont.children.length !== vistas.length) {
     cont.innerHTML = "";
     vistas.forEach((V, j) => {
       const s = document.createElement("select"); s.className = "proy-panel";
-      for (const [k, P] of Object.entries(PROY)) s.add(new Option(P.nombre.split(" (")[0], k));
+      for (const [k, P] of Object.entries(PROY)) s.add(new Option(P.corto, k));
       s.onchange = () => { E.paneles[j] = s.value; guardar(); pedir(); };
       cont.appendChild(s);
     });
   }
-  vistas.forEach((V, j) => { const s = cont.children[j]; s.value = E.paneles[j]; s.style.left = (V.x0 + 8) + "px"; s.style.top = (V.y0 + 8) + "px"; });
+  vistas.forEach((V, j) => { const s = cont.children[j]; s.value = E.paneles[j]; s.style.left = (V.x0 + V.w - s.offsetWidth - 10) + "px"; s.style.top = (V.y0 + 10) + "px"; });
 }
 
 const pedir = () => { if (!pendiente) { pendiente = true; requestAnimationFrame(dibujar); } };
 
 // ---------- controles ----------
+const DESCR = {
+  estereo: ["Estereográfica", "la del astrolabio: conserva los ángulos y la forma de cada constelación"],
+  equidistante: ["Ojo de pez", "equidistante: la distancia al centro crece pareja con el ángulo"],
+  lambert: ["Lambert", "de igual área: cada parche del cielo ocupa lo que le toca"],
+  ortografica: ["Ortográfica", "la bóveda vista desde muy lejos: se aprietan los bordes"],
+  gnomonica: ["Gnomónica", "los círculos máximos salen rectos: así se trazan los meteoros"],
+  mollweide: ["Mollweide", "todo el cielo en una elipse, de igual área"],
+  hammer: ["Hammer-Aitoff", "todo el cielo, con menos corte en los bordes"],
+  equirect: ["Equirectangular", "altura contra acimut, como una foto panorámica"],
+};
+for (const k in PROY) PROY[k].corto = DESCR[k][0];
+
+// las tarjetas: un ícono abre la suya y cierra las otras; Esc o un clic afuera las cierra
+let abierta = null;
+function abrir(nombre) {
+  document.querySelectorAll(".pop").forEach(p => p.classList.remove("abierto"));
+  document.querySelectorAll("[data-pop]").forEach(b => b.setAttribute("aria-expanded", "false"));
+  if (!nombre || nombre === abierta) { abierta = null; return; }
+  const pop = $("pop-" + nombre), boton = document.querySelector(`[data-pop="${nombre}"]`);
+  pop.classList.add("abierto"); boton.setAttribute("aria-expanded", "true"); abierta = nombre;
+  if (innerWidth > 560) {
+    const b = boton.getBoundingClientRect();
+    pop.style.left = clamp(b.left + b.width / 2 - pop.offsetWidth / 2, 8, innerWidth - pop.offsetWidth - 8) + "px";
+  }
+}
+document.querySelectorAll("[data-pop]").forEach(b => b.onclick = e => { e.stopPropagation(); abrir(b.dataset.pop); });
+document.querySelectorAll("[data-abre]").forEach(b => b.onclick = e => { e.stopPropagation(); abrir(b.dataset.abre); });
+document.querySelectorAll(".pop").forEach(p => p.addEventListener("pointerdown", e => e.stopPropagation()));
+addEventListener("pointerdown", e => { if (abierta && !e.target.closest(".pop, #dock, #cabeza")) abrir(null); });
+addEventListener("keydown", e => {
+  if (e.key === "Escape") abrir(null);
+  if (e.target.matches("input, select")) return;
+  if (e.key === " ") { e.preventDefault(); alternarPlay(); }
+});
+
 const $ = id => document.getElementById(id);
 const selLugar = $("lugar");
 LUGARES.forEach(([n], k) => selLugar.add(new Option(n, k)));
-selLugar.add(new Option("otro (coordenadas)", "otro"));
+selLugar.add(new Option("Otro (coordenadas)", "otro"));
 const zonas = (() => { try { return Intl.supportedValuesOf("timeZone"); } catch (e) { return [...new Set(LUGARES.map(l => l[3]))]; } })();
 if (!zonas.includes("UTC")) zonas.unshift("UTC");
 zonas.forEach(z => $("zona").add(new Option(z.replace(/_/g, " "), z)));
@@ -529,20 +660,42 @@ selLugar.onchange = () => { const l = LUGARES[selLugar.value]; if (!l) return; [
 $("lat").onchange = () => { E.lat = clamp(+$("lat").value || 0, -90, 90); sincronizarLugar(); guardar(); pedir(); };
 $("lon").onchange = () => { E.lon = ((+$("lon").value || 0) + 540) % 360 - 180; sincronizarLugar(); guardar(); pedir(); };
 $("zona").onchange = () => { E.zona = $("zona").value; guardar(); pedir(); };
+
 $("fecha").onchange = () => { const t = dePared($("fecha").value); if (t != null && isFinite(t)) { E.t = t; pedir(); } };
 $("ahora").onclick = () => { E.t = Date.now(); pedir(); };
+$("hora").oninput = () => { const d = aPared(E.t).slice(0, 11), m = +$("hora").value;
+  const t = dePared(`${d}${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`); if (t != null) { E.t = t; pedir(); } };
 document.querySelectorAll("[data-paso]").forEach(b => b.onclick = () => { E.t += +b.dataset.paso; pedir(); });
-$("velocidad").value = E.velocidad; $("velocidad").onchange = () => { E.velocidad = +$("velocidad").value; guardar(); };
+const marcarVelocidad = () => document.querySelectorAll("#velocidad button").forEach(b => b.classList.toggle("activo", +b.dataset.v === E.velocidad));
+document.querySelectorAll("#velocidad button").forEach(b => b.onclick = () => { E.velocidad = +b.dataset.v; marcarVelocidad(); guardar(); });
+marcarVelocidad();
 let ultimo = 0;
-function correr(ts) { if (!E.play) return; if (ultimo) E.t += (ts - ultimo) / 1000 * E.velocidad * 1000; ultimo = ts; dibujar(); requestAnimationFrame(correr); }
-$("play").onclick = () => { E.play = !E.play; $("play").textContent = E.play ? "❚❚" : "▶"; $("play").classList.toggle("activo", E.play); ultimo = 0; if (E.play) requestAnimationFrame(correr); };
+function correr(ts) { if (!E.play) return; if (ultimo) E.t += (ts - ultimo) * E.velocidad; ultimo = ts; dibujar(); requestAnimationFrame(correr); }
+function alternarPlay() {
+  E.play = !E.play; ultimo = 0;
+  $("play").innerHTML = `<i class="i">${E.play ? "\u{ead1}" : "\u{eb2c}"}</i>`; $("play").classList.toggle("activo", E.play);
+  $("play").dataset.tip = E.play ? "detener" : "hacer correr el tiempo";
+  if (E.play) requestAnimationFrame(correr);
+}
+$("play").onclick = alternarPlay;
 
-for (const [k, P] of Object.entries(PROY)) $("proy").add(new Option(P.nombre, k));
-$("proy").value = E.proy;
-$("proy").onchange = () => { const antes = PROY[E.proy].az; E.proy = $("proy").value; if (PROY[E.proy].az !== antes) { E.alt0 = PROY[E.proy].az ? 90 : 0; E.zoom = 1; } guardar(); pedir(); };
-$("comparar").checked = E.comparar;
-$("comparar").onchange = () => { E.comparar = $("comparar").checked; $("proy").disabled = E.comparar; guardar(); pedir(); };
-$("proy").disabled = E.comparar;
+// proyecciones: una lista con lo que hace cada una
+function pintarListaProy() {
+  $("lista-proy").innerHTML = Object.keys(PROY).map(k =>
+    `<button class="opcion${k === E.proy ? " activo" : ""}" data-proy="${k}"><i class="i">\u{eab2}</i><b>${DESCR[k][0]}</b><small>${DESCR[k][1]}</small></button>`).join("");
+  $("proy-corto").textContent = E.comparar ? "" : PROY[E.proy].corto;
+  $("comparar").classList.toggle("activo", E.comparar);
+}
+$("lista-proy").onclick = e => {
+  const b = e.target.closest("[data-proy]"); if (!b) return;
+  const antes = PROY[E.proy].az; E.proy = b.dataset.proy;
+  if (PROY[E.proy].az !== antes) { E.alt0 = PROY[E.proy].az ? 90 : 0; E.zoom = 1; }
+  if (E.comparar) { E.comparar = false; }
+  pintarListaProy(); guardar(); pedir();
+};
+$("comparar").onclick = () => { E.comparar = !E.comparar; pintarListaProy(); guardar(); pedir(); };
+pintarListaProy();
+
 document.querySelectorAll("[data-mirar]").forEach(b => b.onclick = () => {
   const m = b.dataset.mirar;
   if (m === "cenit") { E.alt0 = 90; E.az0 = E.lat < 0 ? 180 : 0; } else { E.az0 = +m; E.alt0 = PROY[E.comparar ? E.paneles[0] : E.proy].az ? 30 : 0; }
@@ -553,7 +706,6 @@ $("menos").onclick = () => { E.zoom = clamp(E.zoom / 1.4, 0.3, 60); pedir(); };
 for (const k of Object.keys(E.ver)) { const c = $("c-" + k); c.checked = E.ver[k]; c.onchange = () => { E.ver[k] = c.checked; guardar(); pedir(); }; }
 $("maglim").value = E.maglim; $("maglim-v").textContent = E.maglim;
 $("maglim").oninput = () => { E.maglim = +$("maglim").value; $("maglim-v").textContent = E.maglim; guardar(); pedir(); };
-$("mas").onclick = () => { document.body.classList.toggle("todo"); pedir(); };
 
 // arrastrar para mirar, rueda o pellizco para acercar, clic para saber qué es
 const toques = new Map(); let arrastre = null, pellizco = null, movido = false;
@@ -571,9 +723,8 @@ cv.addEventListener("pointermove", e => {
   const V = (dibujar.vistas || [])[0]; if (!V) return;
   const grado = D / V.s;
   E.alt0 = clamp(arrastre.alt0 + dy * grado, -90, 90);
-  const ca = Math.max(0.25, cos(E.alt0 * R));
-  E.az0 = norm360(arrastre.az0 - dx * grado / ca);
-  cv.classList.add("arrastrando"); pedir();
+  E.az0 = norm360(arrastre.az0 - dx * grado / Math.max(0.25, cos(E.alt0 * R)));
+  cv.classList.add("arrastrando"); $("ficha").style.display = "none"; pedir();
 });
 const soltar = e => {
   toques.delete(e.pointerId); if (toques.size < 2) pellizco = null;
@@ -594,13 +745,13 @@ function mostrarFicha(e, fijo) {
   let t;
   if (mejor.tipo === "estrella") {
     const n = DATOS.N[mejor.i] || ["", ""], ra = DATOS.S[4 * mejor.i], de = DATOS.S[4 * mejor.i + 1];
-    t = `<b>${n[0] || n[1] || "estrella sin nombre"}</b>${n[0] && n[1] ? "  " + n[1] : ""}\nmagnitud ${SM[mejor.i].toFixed(2)}\nAR ${(ra / 15).toFixed(2)} h  ·  Dec ${de.toFixed(1)}° (J2000)`;
+    t = `<b>${n[0] || n[1] || "Estrella"}</b>${n[0] && n[1] ? "  <span>" + n[1] + "</span>" : ""}\n<span>magnitud</span> ${SM[mejor.i].toFixed(2)}\n<span>AR</span> ${(ra / 15).toFixed(2)} h  <span>Dec</span> ${de.toFixed(1)}°`;
   } else {
     const b = mejor.b;
-    t = `<b>${b.nombre}</b>` + (b.nombre === "Luna" ? `\niluminada ${Math.round(b.fase * 100)}%, ${b.creciente ? "creciente" : "menguante"}\na ${Math.round(b.dist * 6378).toLocaleString("es")} km`
-      : b.nombre === "Sol" ? `\na ${b.dist.toFixed(4)} UA` : `\na ${b.dist.toFixed(2)} UA de la Tierra`);
+    t = `<b>${b.nombre}</b>` + (b.nombre === "Luna" ? `\n<span>iluminada</span> ${Math.round(b.fase * 100)} %, ${b.creciente ? "creciente" : "menguante"}\n<span>a</span> ${Math.round(b.dist * 6378).toLocaleString("es")} km`
+      : b.nombre === "Sol" ? `\n<span>a</span> ${b.dist.toFixed(4)} UA` : `\n<span>a</span> ${b.dist.toFixed(2)} UA de la Tierra`);
   }
-  f.innerHTML = t + `\naltura ${alt.toFixed(1)}°  ·  acimut ${az.toFixed(1)}°` + (alt < 0 ? "  (bajo el horizonte)" : "");
+  f.innerHTML = t + `\n<span>altura</span> ${alt.toFixed(1)}°  <span>acimut</span> ${az.toFixed(1)}°` + (alt < 0 ? "\n<span>bajo el horizonte</span>" : "");
   f.style.display = "block";
   f.style.left = Math.min(X + 14, r.width - f.offsetWidth - 6) + "px"; f.style.top = Math.min(Y + 14, r.height - f.offsetHeight - 6) + "px";
 }

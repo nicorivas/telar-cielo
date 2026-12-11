@@ -20,6 +20,21 @@ ES = {
 }
 
 
+def iconos(plantilla):
+    """Codicons (la letra de íconos de telar), recortada a los glifos que usa la página, en woff2 y base64."""
+    import base64, io, re
+    from fontTools import subset
+    from fontTools.ttLib import TTFont
+    usados = {int(h, 16) for h in re.findall(r"&#x(e[0-9a-f]{3});|\\u\{(e[0-9a-f]{3})\}", plantilla) for h in h if h}
+    fuente = TTFont(AQUI / "datos/codicon.ttf")
+    recorte = subset.Subsetter(subset.Options(flavor="woff2"))
+    recorte.populate(unicodes=usados)
+    recorte.subset(fuente)
+    fuente.flavor = "woff2"
+    salida = io.BytesIO(); fuente.save(salida)
+    return base64.b64encode(salida.getvalue()).decode()
+
+
 def armar():
     estrellas = json.loads((AQUI / "datos/stars.6.json").read_text())["features"]
     nombres = json.loads((AQUI / "datos/starnames.json").read_text())
@@ -46,7 +61,8 @@ def armar():
 
     datos = json.dumps({"S": S, "N": N, "L": L, "C": C}, ensure_ascii=False, separators=(",", ":"))
     plantilla = (AQUI / "web/plantilla.html").read_text()
-    (AQUI / "app.html").write_text(plantilla.replace("/*DATOS*/null", datos))
+    pagina = plantilla.replace("/*DATOS*/null", datos).replace("/*ICONOS*/", iconos(plantilla))
+    (AQUI / "app.html").write_text(pagina)
     print(f"app.html: {len(estrellas)} estrellas, {len(N)} con nombre, {len(L)} figuras, "
           f"{(AQUI / 'app.html').stat().st_size // 1024} KB")
 
