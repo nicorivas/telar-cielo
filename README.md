@@ -22,6 +22,24 @@ que abre una app en el panel.
   la grilla de altura y acimut, el ecuador celeste con los polos y la eclíptica, el suelo, la luz del día (el sol
   apaga las estrellas según su altura) y la magnitud límite. Un clic en un objeto dice qué es y dónde está.
 
+## Las vistas
+
+- **El cielo**: como se ve desde ahí, en cualquiera de las catorce proyecciones.
+- **Carta astral**: la rueda del horóscopo para ese lugar y momento, en pergamino, con tinta sepia, rúbricas en
+  bermellón y una tinta por elemento. Zodíaco tropical y posiciones geocéntricas. El Ascendente va a la izquierda y el
+  zodíaco gira contra el reloj. Muestra los doce signos con su nombre siguiendo el arco, las casas (Placidus,
+  iguales o de signo entero; cerca de los polos, donde Placidus no existe, pasa sola a casas iguales y lo dice) y los
+  cuatro ángulos con su grado. Están el Sol, la Luna, los ocho planetas y Plutón, con su grado y la marca de retrógrado;
+  los nodos lunares medios, y la Parte de la Fortuna (de día, Asc + Luna − Sol; de noche, al revés). Los aspectos
+  mayores van como líneas: conjunción, sextil, cuadratura, trígono y oposición, con orbes de 5° a 8°, más 2° para las
+  luminarias. La tabla de al lado da la posición, la casa y la dignidad (domicilio, exaltación, exilio o caída, con
+  los regentes modernos para los transpersonales), los elementos y las modalidades, la secta, el regente del día, la
+  fase de la Luna y los aspectos ordenados por orbe. En una pantalla angosta, la tabla se abre con su botón.
+
+Comprobado: el Ascendente queda a altura 0 y por el este; en la carta de J2000 en Londres da 24°16′ Aries con el Medio
+Cielo en 9°36′ Capricornio. Las posiciones de los diez cuerpos del 1-ene-2000 a mediodía calzan con las efemérides de
+referencia a pocos minutos de arco (Plutón por la serie de Schlyter, válida de 1800 a 2100).
+
 ## La interfaz
 
 El cielo ocupa toda la página. Arriba a la izquierda, en texto, dicen el lugar, la fecha y cómo están el Sol y la Luna
