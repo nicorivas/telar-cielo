@@ -1,9 +1,10 @@
 nombre = "cielo"
 descripcion = "el cielo de cualquier lugar y momento, en catorce proyecciones, y su carta astral: estrellas, constelaciones, Sol, Luna, planetas, casas y aspectos"
 
-[app]
+[vistas.apps]
+aparece = "apps"
 nombre = "cielo"
-pagina = ["cielo.py", "--pagina"]
+comando = ["cielo.py", "--pagina"]
 
 # nada fuera de su carpeta: los datos van dentro de app.html y la página calcula todo sin red
 [permisos]
