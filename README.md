@@ -19,7 +19,7 @@ que abre una app en el panel.
 - **Mirar**: arrastrar mueve la vista, la rueda o el pellizco acercan, y los botones apuntan al cénit o a un punto
   cardinal. El cielo se ve desde adentro: mirando hacia arriba con el norte arriba, el este queda a la izquierda.
 - **Capas**: figuras y nombres de las constelaciones, estrellas con nombre, Sol, Luna con su fase y planetas,
-  la grilla de altura y acimut, el ecuador celeste con los polos y la eclíptica, el suelo, la luz del día (el sol
+  el plano y el centro de la galaxia, la grilla de altura y acimut, el ecuador celeste con los polos y la eclíptica, el suelo, la luz del día (el sol
   apaga las estrellas según su altura) y la magnitud límite. Un clic en un objeto dice qué es y dónde está.
 
 ## Agrupar las estrellas
@@ -45,6 +45,11 @@ cinturón de Orión salen de 700 a 2.000), y por eso la de cada familia se toma 
 ## Las vistas
 
 - **El cielo**: como se ve desde ahí, en cualquiera de las catorce proyecciones.
+- **La galaxia**: desde afuera, a escala, en un zoom continuo desde la órbita de la Tierra hasta la Vía Láctea: el sistema solar con
+  los planetas donde están, las estrellas en su lugar, las familias, el brazo de Orión y la galaxia. Se gira arrastrando, se mira
+  de frente o de canto, y se puede viajar de una punta a la otra. Con una fecha de nacimiento (modo «vida») se ven la esfera de luz y lo
+  que el Sol ha recorrido desde entonces. El centro está a 26.700 años luz y el Sol a 65 sobre el plano, a 230 km/s. Los brazos y la
+  barra son un dibujo aproximado, con puntos al azar sobre espirales que pasan por las posiciones medidas por Reid y otros (2019).
 - **Carta astral**: la rueda del horóscopo para ese lugar y momento, en pergamino, con tinta sepia, rúbricas en
   bermellón y una tinta por elemento. Zodíaco tropical y posiciones geocéntricas. El Ascendente va a la izquierda y el
   zodíaco gira contra el reloj. Muestra los doce signos con su nombre siguiendo el arco, las casas (Placidus,
