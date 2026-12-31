@@ -58,7 +58,7 @@ def main(ruta):
         if not r["hip"] or int(r["hip"]) not in ids: continue
         h, d = int(r["hip"]), float(r["dist"])
         if d >= 1e5: continue                     # sin paralaje útil
-        dist[h] = round(d, 1)
+        dist[h] = round(d, 3 if d < 40 else 1)   # las cercanas, finas: de ahí sale en qué año llega la luz
         a, e = float(r["ra"]) * 15 * R, float(r["dec"]) * R
         n = (math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e))
         este, norte = (-math.sin(a), math.cos(a), 0), (-math.sin(e) * math.cos(a), -math.sin(e) * math.sin(a), math.cos(e))

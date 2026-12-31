@@ -62,7 +62,7 @@ def armar():
     # distancias en años luz (0: sin medir) y familias, con las estrellas por su índice en S (familias.py)
     fam = json.loads((AQUI / "datos/familias.json").read_text())
     indice = {f["id"]: i for i, f in enumerate(estrellas)}
-    A = [round(fam["dist"].get(str(f["id"]), 0) * 3.26156) for f in estrellas]
+    A = [round(al, 2) if (al := fam["dist"].get(str(f["id"]), 0) * 3.26156) < 130 else round(al) for f in estrellas]
     F = [[f["nombre"], f["tipo"], f["edad"], int(float(f"{f['pc'] * 3.26156:.2g}")), [indice[h] for h in f["hip"]]] for f in fam["familias"]]
 
     datos = json.dumps({"S": S, "N": N, "L": L, "C": C, "A": A, "F": F}, ensure_ascii=False, separators=(",", ":"))

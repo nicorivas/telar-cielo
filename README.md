@@ -24,12 +24,16 @@ que abre una app en el panel.
 
 ## Agrupar las estrellas
 
-En «qué se ve», las estrellas se agrupan de tres formas:
+En «qué se ve», las estrellas se agrupan de cuatro formas:
 
 - **Figura**: las constelaciones de siempre.
 - **Origen**: catorce familias de estrellas que nacieron juntas (cúmulos, asociaciones y el grupo de la Osa Mayor), unidas
   por el árbol más corto entre sus estrellas. Las líneas son solo para verlas; no existen. Un clic en la leyenda mira hacia allá.
 - **Distancia**: cada estrella con el color de su distancia; un clic en la leyenda deja solo esa capa.
+- **Vida**: con una fecha de nacimiento, el dibujo de una vida. La luz de ese día crece como una esfera: a los d años alcanza
+  las estrellas que están a d años luz, y se unen en ese orden. En dorado, lo alcanzado; punteado, lo que falta hasta los 100. Con un
+  aro, la última alcanzada (hasta magnitud 5). Se elige qué tan brillantes son las que se unen, y la edad, o se ve pasar entera. La
+  fecha se guarda solo en el navegador. El año de llegada puede errar en meses, más en las lejanas.
 
 `familias.py` escribe `datos/familias.json` desde el catálogo [HYG v4.1](https://github.com/astronexus/HYG-Database)
 (CC BY-SA 4.0). La pertenencia es por posición, distancia y movimiento común, con cortes elegidos aquí: son candidatas, no una lista
