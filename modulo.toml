@@ -6,9 +6,9 @@ aparece = "apps"
 nombre = "cielo"
 comando = ["cielo.py", "--pagina"]
 
-# nada fuera de su carpeta: los datos van dentro de app.html y la página calcula todo sin red
+# los datos van dentro de app.html y la página calcula todo sin red; escribe solo lo que recuerda entre sesiones
 [permisos]
 leer = []
-escribir = []
+escribir = ["~/.local/state/telar-cielo"]
 red = false
 ordenes = []

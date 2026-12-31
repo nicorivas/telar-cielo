@@ -5,6 +5,7 @@
     cielo.py armar      arma app.html desde web/plantilla.html y datos/ (los datos van dentro: el lienzo no tiene red)
 """
 import json
+import os
 import pathlib
 import sys
 
@@ -33,6 +34,13 @@ def iconos(plantilla):
     fuente.flavor = "woff2"
     salida = io.BytesIO(); fuente.save(salida)
     return base64.b64encode(salida.getvalue()).decode()
+
+
+def memoria():
+    """Dónde recuerda la app lo elegido (la vista, el lugar, la fecha de nacimiento): el lienzo de telar no tiene localStorage."""
+    d = pathlib.Path(os.environ.get("XDG_STATE_HOME") or pathlib.Path.home() / ".local/state") / "telar-cielo"
+    d.mkdir(parents=True, exist_ok=True)
+    return str(d / "memoria.json")
 
 
 def armar():
@@ -76,7 +84,7 @@ def armar():
 if __name__ == "__main__":
     if "--pagina" in sys.argv:
         print(json.dumps({"titulo": "cielo", "subtitulo": "el cielo de cualquier lugar y momento, en catorce proyecciones y en carta astral",
-                          "bloques": [{"lienzo": {"archivo": str(AQUI / "app.html"), "alto": "lleno"}}]}, ensure_ascii=False))
+                          "bloques": [{"lienzo": {"archivo": str(AQUI / "app.html"), "alto": "lleno", "memoria": memoria()}}]}, ensure_ascii=False))
     elif sys.argv[1:2] == ["armar"]:
         armar()
     else:

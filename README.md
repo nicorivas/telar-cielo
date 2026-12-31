@@ -33,7 +33,7 @@ En «qué se ve», las estrellas se agrupan de cuatro formas:
 - **Vida**: con una fecha de nacimiento, el dibujo de una vida. La luz de ese día crece como una esfera: a los d años alcanza
   las estrellas que están a d años luz, y se unen en ese orden. En dorado, lo alcanzado; punteado, lo que falta hasta los 100. Con un
   aro, la última alcanzada (hasta magnitud 5). Se elige qué tan brillantes son las que se unen, y la edad, o se ve pasar entera. La
-  fecha se guarda solo en el navegador. Arriba a la derecha, el Sol al nacer: las manchas de ese mes, en qué punto del ciclo de unos
+  fecha se guarda solo en la máquina (ver «Lo que recuerda»). Arriba a la derecha, el Sol al nacer: las manchas de ese mes, en qué punto del ciclo de unos
   11 años estaba y la curva hasta hoy. El dato es mensual (`sol.py` y `datos/sol.json`: serie de WDC-SILSO, Observatorio Real de Bélgica,
   CC BY-NC 4.0, bajada de NOAA/SWPC); los seis meses de los extremos no tienen promedio de 13 meses y usan el del mes. El año de llegada puede errar en meses, más en las lejanas.
 
@@ -50,6 +50,9 @@ cinturón de Orión salen de 700 a 2.000), y por eso la de cada familia se toma 
   de frente o de canto, y se puede viajar de una punta a la otra. Con una fecha de nacimiento (modo «vida») se ven la esfera de luz y lo
   que el Sol ha recorrido desde entonces. El centro está a 26.700 años luz y el Sol a 65 sobre el plano, a 230 km/s. Los brazos y la
   barra son un dibujo aproximado, con puntos al azar sobre espirales que pasan por las posiciones medidas por Reid y otros (2019).
+- **Los cuatro cuartos**: de qué lado del Sol estaba cada planeta en una fecha de nacimiento, o en la del cielo. Dos rectas parten el
+  plano de la galaxia: la que va del Sol al centro y la de su avance. Son los cuadrantes galácticos de la astronomía. Dice además si el
+  planeta estaba sobre o bajo el plano. Se calcula a mediodía UTC, y marca con «?» el que cambió de cuarto ese día.
 - **Carta astral**: la rueda del horóscopo para ese lugar y momento, en pergamino, con tinta sepia, rúbricas en
   bermellón y una tinta por elemento. Zodíaco tropical y posiciones geocéntricas. El Ascendente va a la izquierda y el
   zodíaco gira contra el reloj. Muestra los doce signos con su nombre siguiendo el arco, las casas (Placidus,
@@ -104,6 +107,12 @@ siglos, bien; milenios, aproximado (las estrellas no se mueven y las órbitas se
 telar modulos instalar --enlazar ~/src/telar-cielo   # desde esta carpeta, para desarrollarlo
 ```
 
+## Lo que recuerda
+
+La vista, el lugar, la proyección, las capas, la fecha de nacimiento y lo demás que se elige, menos el momento: al abrirla, el cielo es
+el de ahora. En telar queda en `~/.local/state/telar-cielo/memoria.json`, uno por máquina, porque el lienzo no tiene
+`localStorage`; abierta suelta en un navegador, en su `localStorage`.
+
 ## Qué pide
 
-Nada fuera de su carpeta, ni red.
+Escribir en `~/.local/state/telar-cielo`. Nada más, ni red.

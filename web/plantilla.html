@@ -108,7 +108,14 @@
 
   /* la vista hermética: pergamino, tinta sepia, rúbricas en bermellón */
   .solo-astro { display: none !important; }
-  body.hermetico .solo-cielo, body.galactica .solo-cielo, body.hermetico .con-zoom { display: none !important; }
+  #pan-cua { display: none; position: absolute; left: 12px; top: 92px; width: 292px; box-sizing: border-box; padding: 12px; font-size: 12px; line-height: 1.45; }
+  body.cuartos #pan-cua { display: block; }
+  #pan-cua input[type=date] { width: 100%; box-sizing: border-box; height: 30px; padding: 0 8px; border: 1px solid var(--borde); border-radius: 6px; background: transparent; color: var(--texto); font: inherit; font-size: 13px; color-scheme: dark; margin: 4px 0 10px; }
+  #pan-cua table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; }
+  #pan-cua td { padding: 3px 2px; border-top: 1px solid var(--borde); } #pan-cua td:last-child { text-align: right; color: var(--tenue); white-space: nowrap; }
+  #pan-cua i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+  #pan-cua p { margin: 6px 0 0; color: var(--tenue); }
+  body.hermetico .solo-cielo, body.galactica .solo-cielo, body.cuartos .solo-cielo, body.cuartos .con-zoom, body.hermetico .con-zoom { display: none !important; }
   #pan-gal { display: none; position: absolute; left: 12px; top: 92px; width: 236px; box-sizing: border-box; padding: 10px; font-size: 12px; line-height: 1.45; }
   body.galactica #pan-gal { display: block; }
   #pan-gal p { margin: 8px 4px 10px; color: var(--tenue); }
@@ -158,6 +165,7 @@
   @media (max-width: 560px) {
     #pan-gal { left: 8px; right: 8px; top: 84px; width: auto; padding: 8px; } #pan-gal p { margin: 6px 4px 0; } #gal-viaje { display: none; }
     #etapas { flex-direction: row; flex-wrap: wrap; } #etapas button { padding: 3px 7px; font-size: 11px; }
+    #pan-cua { left: 8px; right: 8px; top: 84px; width: auto; padding: 8px 10px; } #pan-cua td { padding: 1px 2px; } #pan-cua p { font-size: 11px; }
     #sol-vida { top: auto; bottom: 60px; left: 8px; right: 8px; width: auto; } #leyenda { max-height: 150px; }
     #dock { bottom: 8px; } .fantasma { min-width: 32px; padding: 0 6px; } .sep { margin: 0 1px; }
     #proy-corto { display: none; }
@@ -172,6 +180,11 @@
   <div id="paneles"></div>
   <div id="leyenda" class="solo-cielo vidrio"></div>
   <div id="sol-vida" class="solo-cielo vidrio"></div>
+  <div id="pan-cua" class="vidrio">
+    <span>Fecha de nacimiento</span><input type="date" id="nac2">
+    <div class="grupo" id="cua-cuando"><button data-c="nac">al nacer</button><button data-c="cielo">en la fecha del cielo</button></div>
+    <div id="cua-tabla"></div>
+  </div>
   <div id="pan-gal" class="vidrio">
     <div id="etapas"></div>
     <div class="grupo" id="gal-lado"><button data-l="frente">de frente</button><button data-l="medio">inclinada</button><button data-l="canto">de canto</button></div>
@@ -208,6 +221,7 @@
       <button class="opcion" data-vista="real"><i class="i">&#xeab2;</i><b>El cielo</b><small>como se ve desde ahí: estrellas, planetas y horizonte</small></button>
       <button class="opcion" data-vista="astro"><i class="i">&#xeab2;</i><b>Carta astral</b><small>el zodíaco, las casas, los planetas y sus aspectos, en pergamino</small></button>
       <button class="opcion" data-vista="galaxia"><i class="i">&#xeab2;</i><b>La galaxia</b><small>desde afuera: la Tierra, el Sol, sus vecinas y la Vía Láctea, a escala</small></button>
+      <button class="opcion" data-vista="cuartos"><i class="i">&#xeab2;</i><b>Los cuatro cuartos</b><small>de qué lado del Sol estaba cada planeta, según el centro de la galaxia y hacia dónde avanza el Sol</small></button>
     </div>
     <div class="campo solo-astro"><span>Casas</span>
       <div class="grupo" id="casas"><button data-casas="placidus">Placidus</button><button data-casas="iguales">iguales</button><button data-casas="entero">signo entero</button></div>
@@ -320,10 +334,20 @@ const E = {
   proy: "estereo", comparar: false, paneles: ["estereo", "equidistante", "mollweide"],
   az0: 180, alt0: 90, zoom: 1, play: false, velocidad: 600,
   ver: { lineas: true, conste: true, nombres: true, planetas: true, grilla: false, ecuador: false, galaxia: false, suelo: true, dia: true },
-  maglim: 5.5, vista: "real", casas: "placidus", agrupar: "conste", banda: -1, nac: "", vidaMag: 3, gz: 4.77, gyaw: 0, gel: 90,
+  maglim: 5.5, vista: "real", casas: "placidus", agrupar: "conste", banda: -1, nac: "", vidaMag: 3, gz: 4.77, gyaw: 0, gel: 90, cuando: "nac",
 };
-try { const g = JSON.parse(localStorage.getItem("cielo") || "{}"); Object.assign(E, g, { t: Date.now(), play: false, ver: { ...E.ver, ...g.ver } }); } catch (e) {} // una capa nueva entra con su valor de fábrica
-const guardar = () => { try { const { t, play, ...resto } = E; localStorage.setItem("cielo", JSON.stringify(resto)); } catch (e) {} };
+// lo elegido se recuerda: en telar, en el archivo que declara cielo.py (window.lienzo); suelta en un navegador, en localStorage
+const enTelar = !!(window.lienzo && window.lienzo.guardar);
+const leer = () => enTelar ? window.lienzo.memoria || {} : JSON.parse(localStorage.getItem("cielo") || "{}");
+try { const g = leer(); Object.assign(E, g, { t: Date.now(), play: false, ver: { ...E.ver, ...g.ver } }); } catch (e) {} // una capa nueva entra con su valor de fábrica
+const estado = () => { const { t, play, ...resto } = E; return JSON.stringify(resto); };
+let guardado = estado(), relojGuardar = 0;
+function guardarYa() {
+  clearTimeout(relojGuardar); relojGuardar = 0; const s = estado(); if (s === guardado) return;
+  try { enTelar ? window.lienzo.guardar(JSON.parse(s)) : localStorage.setItem("cielo", s); guardado = s; } catch (e) {}
+}
+const guardar = () => { if (!relojGuardar) relojGuardar = setTimeout(guardarYa, 400); }; // junta lo de un arrastre en una sola escritura
+addEventListener("pagehide", guardarYa); document.addEventListener("visibilitychange", () => { if (document.hidden) guardarYa(); });
 
 // ---------- tiempo ----------
 const JD = ms => ms / 86400000 + 2440587.5;
@@ -859,14 +883,15 @@ function astro() {               // todo lo que depende del lugar y el momento
 }
 
 function dibujar() {
-  pendiente = false; puntos = [];
+  pendiente = false; puntos = []; guardar();
   const r = cv.getBoundingClientRect(); DPR = window.devicePixelRatio || 1;
   if (cv.width !== Math.round(r.width * DPR) || cv.height !== Math.round(r.height * DPR)) { cv.width = Math.round(r.width * DPR); cv.height = Math.round(r.height * DPR); }
   W = r.width; H = r.height;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = "#0b0d12"; ctx.fillRect(0, 0, W, H);
   const A = astro(), claves = E.comparar ? E.paneles : [E.proy], n = claves.length;
   document.body.classList.toggle("hermetico", E.vista === "astro");
-  document.body.classList.toggle("galactica", E.vista === "galaxia");
+  document.body.classList.toggle("galactica", E.vista === "galaxia"); document.body.classList.toggle("cuartos", E.vista === "cuartos");
+  if (E.vista === "cuartos") { dibujarCuartos(); $("paneles").innerHTML = ""; cabecera(A); return; }
   if (E.vista === "galaxia") { dibujarGalaxia(A); $("paneles").innerHTML = ""; cabecera(A); return; }
   if (E.vista === "astro") { dibujarAstro(A); $("paneles").innerHTML = ""; cabecera(A); return; }
   const horiz = n === 1 || Math.min(W / n, H) >= Math.min(W, H / n), vistas = [];
@@ -954,7 +979,7 @@ function dibujarGalaxia(A) {
     if (E.gel > 35) for (const [B, b] of [[0, -150], [1, -75], [2, 100], [3, 60]]) { const q = enBrazo(BRAZOS[B], b), p = P(q[0], q[1], -ZSOL); texto("brazo de " + BRAZOS[B][0], p[0], p[1], "rgba(175,200,255,.9)", 11, "center"); }
   });
   if (E.gel > 35) con(ve(3.5, 3.75, 4.2, 4.5), () => { for (const [B, b] of [[1, 14], [2, 14], [4, 16]]) { const q = enBrazo(BRAZOS[B], b), p = P(q[0], q[1], -ZSOL); texto("brazo de " + BRAZOS[B][0], p[0], p[1], "rgba(185,208,255,.95)", 12, "center"); } });
-  con(ve(3.6, 3.8, 4.5, 4.8), () => { linea(rueda(3000), "rgba(255,255,255,.45)", 1, [2, 4]); const p = P(-3000, 0, 0); if (E.gel > 35) texto("casi todo lo que ves a simple vista", p[0], p[1] + 16, "rgba(255,255,255,.75)", 11, "center"); });
+  con(ve(3.6, 3.8, 4.4, 4.65), () => { linea(rueda(3000), "rgba(255,255,255,.45)", 1, [2, 4]); const p = P(-3000, 0, 0); if (E.gel > 35) texto("casi todo lo que ves a simple vista", p[0], p[1] + 16, "rgba(255,255,255,.75)", 11, "center"); });
 
   // el plano de la galaxia y sus dos direcciones, siempre del mismo tamaño en la pantalla
   con(ve(-9, -8, 3.6, 4.1), () => {
@@ -975,7 +1000,7 @@ function dibujarGalaxia(A) {
       const nuestra = nombre === "Tierra", b = A.cs.find(c => c.nombre === nombre);
       linea(circulo(q => aGal(mul(plano, [a * cos(q * R), a * sin(q * R), 0])).map(c => c * UA), 120), nuestra ? "rgba(120,180,255,.9)" : "rgba(170,175,190,.35)", nuestra ? 1.5 : 1);
       const h = nuestra ? tierra : b && uni(b.v).map((c, j) => c * b.dist + tierra[j]); if (!h) continue;
-      const p = P(...aGal(h).map(c => c * UA)); punto(p, nuestra ? 4.5 : 3.2, nuestra ? "#7db8ff" : b.color || "#ccc"); texto(nombre, p[0] + 8, p[1] + 4, nuestra ? "#a9d0ff" : "rgba(210,212,220,.8)", nuestra ? 13 : 11);
+      const p = P(...aGal(h).map(c => c * UA)); punto(p, nuestra ? 4.5 : 3.2, nuestra ? "#7db8ff" : b.color || "#ccc"); if (a * UA * K > 34) texto(nombre, p[0] + 8, p[1] + 4, nuestra ? "#a9d0ff" : "rgba(210,212,220,.8)", nuestra ? 13 : 11);
       if (b) puntos.push({ X: p[0], Y: p[1], tipo: "cuerpo", b: A.cuerpos.find(c => c.nombre === nombre) });
     }
   });
@@ -1024,6 +1049,49 @@ function pintarPanGal() {
   $("etapas").innerHTML = ETAPAS.map((e, j) => e[3] && !E.nac ? "" : `<button data-e="${j}" class="${j === k ? "activo" : ""}">${e[0]}</button>`).join("");
   $("gal-txt").textContent = k === 2 ? `Desde que naciste, el Sol te ha llevado unos ${miles(Math.round(L * 9460.73 / 10) * 10)} mil millones de km alrededor de la galaxia: ${distTxt(L)}. Es menos de una millonésima de la vuelta.` : ETAPAS[k][2];
   const l = E.gel > 80 ? "frente" : E.gel < 5 ? "canto" : "medio"; document.querySelectorAll("#gal-lado button").forEach(b => b.classList.toggle("activo", b.dataset.l === l));
+}
+
+// ---------- los cuatro cuartos ----------
+// el plano de la galaxia, partido por dos rectas que pasan por el Sol: la que va al centro y la de su avance. Son los cuadrantes
+// galácticos de la astronomía (longitud 0-90, 90-180, 180-270 y 270-360), con cada planeta visto desde el Sol
+const CUARTOS = [["Centro y adelante", "#ffc46b"], ["Afuera y adelante", "#7fd6c2"], ["Afuera y atrás", "#8fa8ff"], ["Centro y atrás", "#f08bb4"]];
+const cuartoDe = l => Math.floor(norm360(l) / 90) % 4;
+function planetasGal(jd) {        // → [{nombre, l, b}]: hacia dónde queda cada planeta desde el Sol, en coordenadas galácticas
+  const cs = cuerpos(jd), J = tras(precesion((jd - 2451545) / 36525)), S = cs.find(b => b.nombre === "Sol");
+  const uni = v => { const n = Math.hypot(...v); return v.map(c => c / n); }, t = uni(S.v).map(c => -c * S.dist);
+  return ORBITAS.map(([nombre]) => {
+    const b = cs.find(c => c.nombre === nombre), g = uni(mul(AGAL, mul(J, b ? uni(b.v).map((c, j) => c * b.dist + t[j]) : t)));
+    return { nombre, color: b ? b.color : "#7db8ff", l: norm360(atan2(g[1], g[0]) * D), b: asin(g[2]) * D };
+  });
+}
+function dibujarCuartos() {
+  const alNacer = E.cuando === "nac" && !!E.nac, ms = alNacer ? Date.parse(E.nac + "T12:00:00Z") : E.t, jd = JD(ms), Pl = planetasGal(jd);
+  // sin la hora de nacimiento, un planeta que cambia de cuarto ese día queda en duda
+  if (alNacer) { const a = planetasGal(jd - 0.5), z = planetasGal(jd + 0.5); Pl.forEach((p, k) => p.duda = cuartoDe(a[k].l) !== cuartoDe(z[k].l)); }
+  const angosto = W < 760, cx = angosto ? W / 2 : W / 2 + 140, alto = angosto ? H - 500 : H - 90, cy = angosto ? 425 + alto / 2 : 15 + alto / 2, rad = Math.max(90, Math.min((angosto ? W : W - 330) / 2 - 24, alto / 2 - 24));
+  const lugar = (l, r) => [cx - r * sin(l * R), cy - r * cos(l * R)]; // el centro arriba y el avance a la izquierda: la galaxia vista desde su polo norte
+  CUARTOS.forEach(([n, c], k) => {
+    const cuantos = Pl.filter(p => cuartoDe(p.l) === k).length;
+    ctx.globalAlpha = 0.05 + 0.035 * cuantos; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, rad, -Math.PI / 2 - (k + 1) * Math.PI / 2, -Math.PI / 2 - k * Math.PI / 2); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+    const q = lugar(45 + 90 * k, rad * (angosto ? 0.93 : 1.0)), izq = k < 2; texto(n, q[0] + (angosto ? 0 : izq ? -8 : 8), q[1] + (k === 0 || k === 3 ? -6 : 14), c, angosto ? 11 : 13, angosto ? "center" : izq ? "right" : "left");
+  });
+  Pl.forEach((p, k) => { const r = rad * (0.16 + 0.78 * k / 7); ctx.strokeStyle = p.nombre === "Tierra" ? "rgba(125,184,255,.35)" : "rgba(255,255,255,.1)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke(); });
+  const raya = (l, color) => { const a = lugar(l, rad), b = lugar(l + 180, rad); ctx.strokeStyle = color; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); };
+  raya(0, "rgba(200,150,255,.7)"); raya(90, "rgba(120,220,200,.6)");
+  const N = lugar(0, rad), F = lugar(90, rad); texto("↑ centro de la galaxia", N[0], N[1] - 8, "#d9b8ff", 12, "center");
+  ctx.save(); ctx.translate(F[0] - 9, F[1]); ctx.rotate(-Math.PI / 2); texto("↑ avance del Sol", 0, 0, "#8fe0cd", 12, "center"); ctx.restore();
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 18); g.addColorStop(0, "rgba(255,236,170,.9)"); g.addColorStop(1, "rgba(255,236,170,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 18, 0, 7); ctx.fill();
+  Pl.forEach((p, k) => {
+    const q = lugar(p.l, rad * (0.16 + 0.78 * k / 7)), r = p.nombre === "Tierra" ? 6 : 5;
+    ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); if (p.b >= 0) { ctx.fillStyle = p.color; ctx.fill(); } else { ctx.fillStyle = "#0b0d12"; ctx.fill(); ctx.strokeStyle = p.color; ctx.lineWidth = 2; ctx.stroke(); }
+    texto(p.nombre + (p.duda ? " ?" : ""), q[0] + r + 5, q[1] + 4, "rgba(235,238,245,.92)", 12);
+  });
+  // la tabla
+  if (document.activeElement !== $("nac2")) $("nac2").value = E.nac;
+  document.querySelectorAll("#cua-cuando button").forEach(b => { b.classList.toggle("activo", (b.dataset.c === "nac") === alNacer); });
+  const html = `<table>${Pl.map(p => `<tr><td>${p.nombre}</td><td><i style="background:${CUARTOS[cuartoDe(p.l)][1]}"></i>${CUARTOS[cuartoDe(p.l)][0]}${p.duda ? " ?" : ""} · ${p.b >= 0 ? "sobre" : "bajo"}</td></tr>`).join("")}</table>
+    <p>${Pl.some(p => p.duda) ? "? Cambió de cuarto ese día: depende de la hora. " : ""}Relleno, sobre el plano de la galaxia; hueco, bajo él. Los ángulos son reales; las distancias, no.</p>`;
+  if (dibujarCuartos.html !== html) $("cua-tabla").innerHTML = dibujarCuartos.html = html;
 }
 
 function cabecera(A) {
@@ -1368,7 +1436,7 @@ function marcarVista() {
   document.querySelectorAll("#lista-vista .opcion").forEach(b => b.classList.toggle("activo", b.dataset.vista === E.vista));
   document.querySelectorAll("#casas button").forEach(b => b.classList.toggle("activo", b.dataset.casas === E.casas));
   document.body.classList.toggle("hermetico", E.vista === "astro");
-  document.body.classList.toggle("galactica", E.vista === "galaxia");
+  document.body.classList.toggle("galactica", E.vista === "galaxia"); document.body.classList.toggle("cuartos", E.vista === "cuartos");
 }
 let galViaje = 0;
 const suave = u => u * u * (3 - 2 * u), LADOS = { frente: [0, 90], medio: [25, 30], canto: [90, 0] };
@@ -1469,7 +1537,11 @@ function pintarVida() {
   L.innerHTML = (s >= 0 ? `<button data-i="${s}" title="mirar hacia allá"><b>${nombreDe(s)}</b> <small>su estrella a los ${x.toFixed(1).replace(".", ",")}</small></button>` : `<button><small>su luz aún no llega a ninguna estrella</small></button>`)
     + S.map(i => fila(i, DATOS.A[i] <= x ? "" : "apagado")).join("");
 }
-$("nac").onchange = () => { const v = $("nac").value; if (v && Date.parse(v) > E.t) return; E.nac = v; edadVista = null; pintarVida(); guardar(); pedir(); };
+const ponerNac = v => { if (v && !(Date.parse(v) <= Date.now())) return; E.nac = v; edadVista = null; pintarAgrupar(); guardar(); pedir(); };
+$("nac").onchange = () => ponerNac($("nac").value);
+$("nac2").onchange = () => { E.cuando = "nac"; ponerNac($("nac2").value); };
+$("cua-cuando").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; E.cuando = b.dataset.c; if (E.cuando === "nac" && !E.nac) $("nac2").focus(); guardar(); pedir(); };
+$("pan-cua").addEventListener("pointerdown", e => e.stopPropagation());
 $("vida-mag").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; E.vidaMag = +b.dataset.m; pintarVida(); guardar(); pedir(); };
 let vidaPlay = 0;
 $("edad").oninput = () => { vidaPlay = 0; edadVista = +$("edad").value; pintarVida(); pedir(); };
