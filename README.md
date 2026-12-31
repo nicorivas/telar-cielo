@@ -50,9 +50,11 @@ cinturón de Orión salen de 700 a 2.000), y por eso la de cada familia se toma 
   de frente o de canto, y se puede viajar de una punta a la otra. Con una fecha de nacimiento (modo «vida») se ven la esfera de luz y lo
   que el Sol ha recorrido desde entonces. El centro está a 26.700 años luz y el Sol a 65 sobre el plano, a 230 km/s. Los brazos y la
   barra son un dibujo aproximado, con puntos al azar sobre espirales que pasan por las posiciones medidas por Reid y otros (2019).
-- **Los cuatro cuartos**: de qué lado del Sol estaba cada planeta en una fecha de nacimiento, o en la del cielo. Dos rectas parten el
-  plano de la galaxia: la que va del Sol al centro y la de su avance. Son los cuadrantes galácticos de la astronomía. Dice además si el
-  planeta estaba sobre o bajo el plano. Se calcula a mediodía UTC, y marca con «?» el que cambió de cuarto ese día.
+- **Carta galáctica**: hacia dónde quedaba cada planeta, visto desde el Sol, en una fecha de nacimiento o en la del cielo: 0° es el centro
+  de la galaxia y 90° el avance del Sol. Trae una lectura simbólica: los rasgos salen de cómo es cada planeta, el ritmo de su órbita, y la
+  dirección de su ángulo, que mezcla los dos ejes que lo rodean según cuánto pesa cada uno, sin casilleros. Con una segunda fecha,
+  compara dos cartas planeta por planeta. Con la hora y el lugar se agrega la
+  mirada: hacia qué parte de la galaxia apuntaba el cenit. Sin ellos se calcula a mediodía UTC, sin mirada. Medido contra astropy en cuatro fechas, a menos de 0,04°.
 - **Carta astral**: la rueda del horóscopo para ese lugar y momento, en pergamino, con tinta sepia, rúbricas en
   bermellón y una tinta por elemento. Zodíaco tropical y posiciones geocéntricas. El Ascendente va a la izquierda y el
   zodíaco gira contra el reloj. Muestra los doce signos con su nombre siguiendo el arco, las casas (Placidus,
@@ -109,7 +111,7 @@ telar modulos instalar --enlazar ~/src/telar-cielo   # desde esta carpeta, para 
 
 ## Lo que recuerda
 
-La vista, el lugar, la proyección, las capas, la fecha de nacimiento y lo demás que se elige, menos el momento: al abrirla, el cielo es
+La vista, el lugar, la proyección, las capas, las fechas de nacimiento y lo demás que se elige, menos el momento: al abrirla, el cielo es
 el de ahora. En telar queda en `~/.local/state/telar-cielo/memoria.json`, uno por máquina, porque el lienzo no tiene
 `localStorage`; abierta suelta en un navegador, en su `localStorage`.
 
