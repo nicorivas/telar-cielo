@@ -22,6 +22,20 @@ que abre una app en el panel.
   la grilla de altura y acimut, el ecuador celeste con los polos y la eclíptica, el suelo, la luz del día (el sol
   apaga las estrellas según su altura) y la magnitud límite. Un clic en un objeto dice qué es y dónde está.
 
+## Agrupar las estrellas
+
+En «qué se ve», las estrellas se agrupan de tres formas:
+
+- **Figura**: las constelaciones de siempre.
+- **Origen**: catorce familias de estrellas que nacieron juntas (cúmulos, asociaciones y el grupo de la Osa Mayor), unidas
+  por el árbol más corto entre sus estrellas. Las líneas son solo para verlas; no existen. Un clic en la leyenda mira hacia allá.
+- **Distancia**: cada estrella con el color de su distancia; un clic en la leyenda deja solo esa capa.
+
+`familias.py` escribe `datos/familias.json` desde el catálogo [HYG v4.1](https://github.com/astronexus/HYG-Database)
+(CC BY-SA 4.0). La pertenencia es por posición, distancia y movimiento común, con cortes elegidos aquí: son candidatas, no una lista
+oficial. Las distancias son de Hipparcos: más allá de unos 500 años luz, la de una estrella sola puede errar mucho (las del
+cinturón de Orión salen de 700 a 2.000), y por eso la de cada familia se toma de la literatura. Faltan 106 estrellas sin distancia.
+
 ## Las vistas
 
 - **El cielo**: como se ve desde ahí, en cualquiera de las catorce proyecciones.

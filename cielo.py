@@ -59,7 +59,13 @@ def armar():
         L.append([f["id"], [[round(c, 3) for p in tramo for c in (p[0] % 360, p[1])] for tramo in f["geometry"]["coordinates"]]])
     C = [[f["id"], f["properties"]["es"], f["geometry"]["coordinates"][0] % 360, f["geometry"]["coordinates"][1]] for f in conste]
 
-    datos = json.dumps({"S": S, "N": N, "L": L, "C": C}, ensure_ascii=False, separators=(",", ":"))
+    # distancias en años luz (0: sin medir) y familias, con las estrellas por su índice en S (familias.py)
+    fam = json.loads((AQUI / "datos/familias.json").read_text())
+    indice = {f["id"]: i for i, f in enumerate(estrellas)}
+    A = [round(fam["dist"].get(str(f["id"]), 0) * 3.26156) for f in estrellas]
+    F = [[f["nombre"], f["tipo"], f["edad"], int(float(f"{f['pc'] * 3.26156:.2g}")), [indice[h] for h in f["hip"]]] for f in fam["familias"]]
+
+    datos = json.dumps({"S": S, "N": N, "L": L, "C": C, "A": A, "F": F}, ensure_ascii=False, separators=(",", ":"))
     plantilla = (AQUI / "web/plantilla.html").read_text()
     pagina = plantilla.replace("/*DATOS*/null", datos).replace("/*ICONOS*/", iconos(plantilla))
     (AQUI / "app.html").write_text(pagina)

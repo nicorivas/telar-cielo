@@ -87,6 +87,13 @@
   /* comparar: el selector de cada panel */
   .proy-panel { position: absolute; top: 10px; width: auto; height: 28px; font-size: 12px; background: var(--pop); backdrop-filter: blur(8px); }
 
+  #leyenda { position: absolute; left: 12px; top: 92px; display: none; flex-direction: column; max-height: calc(100% - 160px); overflow-y: auto; font-size: 12px; padding: 4px; }
+  #leyenda button { all: unset; display: flex; align-items: center; gap: 7px; padding: 3px 6px; border-radius: 5px; cursor: pointer; text-shadow: 0 0 4px #000; }
+  #leyenda button:hover { background: rgba(39, 39, 42, .6); }
+  #leyenda button.apagado { opacity: .4; }
+  #leyenda i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  #leyenda small { color: var(--tenue); font-size: 11px; }
+
   #ficha { position: absolute; display: none; padding: 8px 10px; font-size: 12px; pointer-events: none; white-space: pre; border-radius: 8px; line-height: 1.5; }
   #ficha b { font-size: 13px; font-weight: 600; }
   #ficha span { color: var(--tenue); }
@@ -144,6 +151,7 @@
 <div id="lienzo">
   <canvas id="cv"></canvas>
   <div id="paneles"></div>
+  <div id="leyenda" class="solo-cielo vidrio"></div>
   <div id="cabeza">
     <button id="t-lugar" data-abre="lugar"></button>
     <button id="t-fecha" data-abre="momento"></button>
@@ -215,6 +223,8 @@
 
   <div class="pop vidrio" id="pop-capas">
     <h4>Qué se ve</h4>
+    <div class="campo"><span>Agrupar las estrellas por</span>
+      <div class="grupo" id="agrupar"><button data-g="conste">figura</button><button data-g="familias">origen</button><button data-g="distancia">distancia</button></div></div>
     <label class="interruptor">Figuras de las constelaciones<input type="checkbox" id="c-lineas"></label>
     <label class="interruptor">Nombres de las constelaciones<input type="checkbox" id="c-conste"></label>
     <label class="interruptor">Nombres de las estrellas<input type="checkbox" id="c-nombres"></label>
@@ -275,7 +285,7 @@ const E = {
   proy: "estereo", comparar: false, paneles: ["estereo", "equidistante", "mollweide"],
   az0: 180, alt0: 90, zoom: 1, play: false, velocidad: 600,
   ver: { lineas: true, conste: true, nombres: true, planetas: true, grilla: false, ecuador: false, suelo: true, dia: true },
-  maglim: 5.5, vista: "real", casas: "placidus",
+  maglim: 5.5, vista: "real", casas: "placidus", agrupar: "conste", banda: -1,
 };
 try { Object.assign(E, JSON.parse(localStorage.getItem("cielo") || "{}"), { t: Date.now(), play: false }); } catch (e) {}
 const guardar = () => { try { const { t, play, ...resto } = E; localStorage.setItem("cielo", JSON.stringify(resto)); } catch (e) {} };
@@ -322,6 +332,23 @@ function colorBV(bv) {          // color aproximado según el índice B−V
   }
   return pts[pts.length - 1][1];
 }
+// familias: las que nacieron juntas, unidas por el árbol más corto entre sus estrellas
+const COLF = ["#7fb2ff", "#ffb454", "#c6e377", "#5fd7c0", "#f78fb3", "#e6d25a", "#b79cff", "#ff8a65", "#6fd3ff", "#a5e8a0", "#ffd9a0", "#ff6b6b", "#ff9d5c", "#ff7fc4"];
+const FAM = new Int8Array(NS).fill(-1);
+const FAMILIAS = DATOS.F.map(([nombre, tipo, edad, al, S], k) => {
+  const v = i => [SV[3 * i], SV[3 * i + 1], SV[3 * i + 2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const c = [0, 0, 0]; for (const i of S) { FAM[i] = k; v(i).forEach((x, j) => c[j] += x); }
+  const n = Math.hypot(...c), lineas = [], dentro = [S[0]], fuera = S.slice(1);
+  while (fuera.length) {
+    let m = -2, a, b; for (const i of dentro) for (const j of fuera) { const q = dot(v(i), v(j)); if (q > m) { m = q; a = i; b = j; } }
+    lineas.push([a, b]); dentro.push(b); fuera.splice(fuera.indexOf(b), 1);
+  }
+  return { nombre, tipo, edad, al, S, lineas, centro: c.map(x => x / n), color: COLF[k % COLF.length] };
+});
+const BANDAS = [[50, "#fff3b0", "menos de 50 años luz"], [150, "#ffc15e", "50 a 150"], [400, "#f2777a", "150 a 400"], [1000, "#b07cff", "400 a 1.000"], [Infinity, "#5b8cff", "más de 1.000"]];
+const banda = i => DATOS.A[i] ? BANDAS.findIndex(b => DATOS.A[i] < b[0]) : -1;
+const rgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
+const COLB = BANDAS.map(b => rgb(b[1])), COLFR = COLF.map(rgb), miles = x => x.toLocaleString("es-CL");
 const radec2v = (ra, de) => [cos(de * R) * cos(ra * R), cos(de * R) * sin(ra * R), sin(de * R)];
 const mul = (M, v) => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]];
 const mm = (A, B) => { const C = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[3 * i + j] = A[3 * i] * B[j] + A[3 * i + 1] * B[3 + j] + A[3 * i + 2] * B[6 + j]; return C; };
@@ -654,7 +681,11 @@ function pintarPanel(V, A) {
     }
   }
   // figuras de las constelaciones
-  if (E.ver.lineas) for (const [, tramos] of DATOS.L) for (const tr of tramos) {
+  const porFam = E.agrupar === "familias", porDist = E.agrupar === "distancia";
+  if (porFam) for (const f of FAMILIAS) for (const [a, b] of f.lineas) {
+    const va = A.est[a], vb = A.est[b]; ctx.globalAlpha = bajo(va) && bajo(vb) ? 0.25 : 0.75; trazo(V, [va, vb], f.color, 1.2); ctx.globalAlpha = 1;
+  }
+  if (E.ver.lineas && E.agrupar === "conste") for (const [, tramos] of DATOS.L) for (const tr of tramos) {
     const vs = []; for (let k = 0; k < tr.length; k += 2) vs.push(mul(A.M, radec2v(tr[k], tr[k + 1])));
     const fuera = vs.every(bajo);
     trazo(V, vs, fuera ? "rgba(120,150,210,.10)" : "rgba(120,150,210,.42)", 1);
@@ -663,9 +694,11 @@ function pintarPanel(V, A) {
   const lim = A.lim, zoomMag = Math.log2(Math.max(1, E.zoom)) * 0.8, lim2 = lim + zoomMag;
   const tam = m => Math.max(0.45, (lim2 + 1.2 - m) * 0.62) * Math.min(1.6, Math.sqrt(Math.min(V.w, V.h) / 700) + 0.15);
   for (let i = 0; i < NS; i++) {
-    const m = SM[i]; if (m > lim2) break;
+    const m = SM[i], fam = porFam ? FAM[i] : -1; if (m > lim2 && (fam < 0 || lim < 3)) continue;
     const v = A.est[i], p = V.proj(v); if (!p || p[0] < V.x0 || p[0] > V.x0 + V.w || p[1] < V.y0 || p[1] > V.y0 + V.h) continue;
-    const r = tam(m), c = SC[i], a = bajo(v) ? alfaBajo : clamp(0.35 + (lim2 - m) * 0.25, 0.35, 1);
+    const bd = porDist ? banda(i) : -1, tenue = (porFam && fam < 0) || (porDist && (bd < 0 || (E.banda >= 0 && bd !== E.banda)));
+    const r = Math.max(tam(m), fam >= 0 ? 1.3 : 0), c = fam >= 0 ? COLFR[fam] : bd >= 0 ? COLB[bd] : SC[i];
+    const a = (bajo(v) ? (fam >= 0 ? 0.35 : alfaBajo) : fam >= 0 ? 1 : clamp(0.35 + (lim2 - m) * 0.25, 0.35, 1)) * (tenue ? (porFam ? 0.45 : 0.12) : 1);
     if (m < 1.5) { const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], r * 3.5); g.addColorStop(0, `rgba(${c},${a * 0.35})`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], r * 3.5, 0, 7); ctx.fill(); }
     ctx.fillStyle = `rgba(${c},${a})`; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill();
     const n = DATOS.N[i];
@@ -674,7 +707,11 @@ function pintarPanel(V, A) {
   }
   // nombres de las constelaciones
   const chico = Math.min(V.w, V.h) < 520;
-  if (E.ver.conste && (!chico || E.zoom > 1.6)) for (const [ab, nombre, ra, de] of DATOS.C) {
+  if (porFam) for (const f of FAMILIAS) {
+    const v = mul(A.M, f.centro), p = V.proj(v); if (!p || (chico && E.zoom < 1.6)) continue;
+    ctx.globalAlpha = bajo(v) ? 0.4 : 1; texto(f.nombre, p[0], p[1] - 14, f.color, 12, "center"); ctx.globalAlpha = 1;
+  }
+  if (E.ver.conste && E.agrupar === "conste" && (!chico || E.zoom > 1.6)) for (const [ab, nombre, ra, de] of DATOS.C) {
     const v = mul(A.M, radec2v(ra, de)); if (bajo(v)) continue;
     const p = V.proj(v); if (p) texto(nombre.toUpperCase(), p[0], p[1], "rgba(140,165,220,.55)", 10, "center");
   }
@@ -1136,6 +1173,21 @@ document.querySelectorAll("[data-mirar]").forEach(b => b.onclick = () => {
 });
 $("masz").onclick = () => { E.zoom = clamp(E.zoom * 1.4, 0.3, 60); pedir(); };
 $("menos").onclick = () => { E.zoom = clamp(E.zoom / 1.4, 0.3, 60); pedir(); };
+// agrupar: por figura, por origen común o por distancia, con su leyenda
+function pintarAgrupar() {
+  document.querySelectorAll("#agrupar button").forEach(b => b.classList.toggle("activo", b.dataset.g === E.agrupar));
+  const L = $("leyenda"); L.style.display = E.agrupar === "conste" ? "none" : "flex";
+  L.innerHTML = E.agrupar === "familias" ? FAMILIAS.map((f, k) => `<button data-k="${k}" title="mirar hacia allá"><i style="background:${f.color}"></i>${f.nombre} <small>~${miles(f.al)} años luz</small></button>`).join("")
+    : E.agrupar === "distancia" ? BANDAS.map((b, k) => `<button data-k="${k}" class="${E.banda >= 0 && E.banda !== k ? "apagado" : ""}" title="ver solo estas"><i style="background:${b[1]}"></i>${b[2]}</button>`).join("") : "";
+}
+$("agrupar").onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; E.agrupar = b.dataset.g; pintarAgrupar(); guardar(); pedir(); };
+$("leyenda").onclick = e => {
+  const b = e.target.closest("[data-k]"); if (!b) return; const k = +b.dataset.k;
+  if (E.agrupar === "distancia") E.banda = E.banda === k ? -1 : k;
+  else { const v = mul(astro().M, FAMILIAS[k].centro); E.alt0 = asin(v[2]) * D; E.az0 = norm360(atan2(v[0], v[1]) * D); E.zoom = Math.max(E.zoom, 3); }
+  pintarAgrupar(); guardar(); pedir();
+};
+pintarAgrupar();
 for (const k of Object.keys(E.ver)) { const c = $("c-" + k); c.checked = E.ver[k]; c.onchange = () => { E.ver[k] = c.checked; guardar(); pedir(); }; }
 $("maglim").value = E.maglim; $("maglim-v").textContent = E.maglim;
 $("maglim").oninput = () => { E.maglim = +$("maglim").value; $("maglim-v").textContent = E.maglim; guardar(); pedir(); };
@@ -1188,6 +1240,8 @@ function mostrarFicha(e, fijo) {
   if (mejor.tipo === "estrella") {
     const n = DATOS.N[mejor.i] || ["", ""], ra = DATOS.S[4 * mejor.i], de = DATOS.S[4 * mejor.i + 1];
     t = `<b>${n[0] || n[1] || "Estrella"}</b>${n[0] && n[1] ? "  <span>" + n[1] + "</span>" : ""}\n<span>magnitud</span> ${SM[mejor.i].toFixed(2)}\n<span>AR</span> ${(ra / 15).toFixed(2)} h  <span>Dec</span> ${de.toFixed(1)}°`;
+    if (DATOS.A[mejor.i]) t += `\n<span>a</span> ${miles(DATOS.A[mejor.i])} años luz`;
+    const f = FAMILIAS[FAM[mejor.i]]; if (f) t += `\n<span>nació con</span> ${f.nombre}\n<span>${f.tipo}, unos ${f.edad} millones de años</span>`;
   } else {
     const b = mejor.b;
     t = `<b>${b.nombre}</b>` + (b.nombre === "Luna" ? `\n<span>iluminada</span> ${Math.round(b.fase * 100)} %, ${b.creciente ? "creciente" : "menguante"}\n<span>a</span> ${Math.round(b.dist * 6378).toLocaleString("es")} km`
