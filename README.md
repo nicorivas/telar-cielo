@@ -33,7 +33,9 @@ En «qué se ve», las estrellas se agrupan de cuatro formas:
 - **Vida**: con una fecha de nacimiento, el dibujo de una vida. La luz de ese día crece como una esfera: a los d años alcanza
   las estrellas que están a d años luz, y se unen en ese orden. En dorado, lo alcanzado; punteado, lo que falta hasta los 100. Con un
   aro, la última alcanzada (hasta magnitud 5). Se elige qué tan brillantes son las que se unen, y la edad, o se ve pasar entera. La
-  fecha se guarda solo en el navegador. El año de llegada puede errar en meses, más en las lejanas.
+  fecha se guarda solo en el navegador. Arriba a la derecha, el Sol al nacer: las manchas de ese mes, en qué punto del ciclo de unos
+  11 años estaba y la curva hasta hoy. El dato es mensual (`sol.py` y `datos/sol.json`: serie de WDC-SILSO, Observatorio Real de Bélgica,
+  CC BY-NC 4.0, bajada de NOAA/SWPC); los seis meses de los extremos no tienen promedio de 13 meses y usan el del mes. El año de llegada puede errar en meses, más en las lejanas.
 
 `familias.py` escribe `datos/familias.json` desde el catálogo [HYG v4.1](https://github.com/astronexus/HYG-Database)
 (CC BY-SA 4.0). La pertenencia es por posición, distancia y movimiento común, con cortes elegidos aquí: son candidatas, no una lista

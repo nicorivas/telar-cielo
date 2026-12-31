@@ -65,7 +65,7 @@ def armar():
     A = [round(al, 2) if (al := fam["dist"].get(str(f["id"]), 0) * 3.26156) < 130 else round(al) for f in estrellas]
     F = [[f["nombre"], f["tipo"], f["edad"], int(float(f"{f['pc'] * 3.26156:.2g}")), [indice[h] for h in f["hip"]]] for f in fam["familias"]]
 
-    datos = json.dumps({"S": S, "N": N, "L": L, "C": C, "A": A, "F": F}, ensure_ascii=False, separators=(",", ":"))
+    datos = json.dumps({"S": S, "N": N, "L": L, "C": C, "A": A, "F": F, "Z": json.loads((AQUI / "datos/sol.json").read_text())["manchas"]}, ensure_ascii=False, separators=(",", ":"))
     plantilla = (AQUI / "web/plantilla.html").read_text()
     pagina = plantilla.replace("/*DATOS*/null", datos).replace("/*ICONOS*/", iconos(plantilla))
     (AQUI / "app.html").write_text(pagina)

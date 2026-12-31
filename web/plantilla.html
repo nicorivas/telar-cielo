@@ -95,6 +95,11 @@
   #leyenda button:hover { background: rgba(39, 39, 42, .6); }
   #leyenda button.apagado { opacity: .4; }
   #leyenda i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  #sol-vida { position: absolute; right: 12px; top: 12px; width: 300px; box-sizing: border-box; padding: 12px 14px 10px; display: none; font-size: 12px; line-height: 1.45; pointer-events: none; }
+  #sol-vida b { font-size: 14px; font-weight: 600; }
+  #sol-vida .t { color: var(--tenue); }
+  #sol-vida svg { display: block; width: 100%; margin: 8px 0 4px; overflow: visible; }
+  #sol-vida text { fill: var(--tenue); font-size: 10px; }
   #leyenda small { color: var(--tenue); font-size: 11px; }
 
   #ficha { position: absolute; display: none; padding: 8px 10px; font-size: 12px; pointer-events: none; white-space: pre; border-radius: 8px; line-height: 1.5; }
@@ -143,6 +148,7 @@
     outline: 1px solid #a8916a; outline-offset: 2px; padding: 12px 12px 20px; }
 
   @media (max-width: 560px) {
+    #sol-vida { top: auto; bottom: 60px; left: 8px; right: 8px; width: auto; } #leyenda { max-height: 150px; }
     #dock { bottom: 8px; } .fantasma { min-width: 32px; padding: 0 6px; } .sep { margin: 0 1px; }
     #proy-corto { display: none; }
     .pop { left: 8px !important; right: 8px; width: auto; bottom: 58px; }
@@ -155,6 +161,7 @@
   <canvas id="cv"></canvas>
   <div id="paneles"></div>
   <div id="leyenda" class="solo-cielo vidrio"></div>
+  <div id="sol-vida" class="solo-cielo vidrio"></div>
   <div id="cabeza">
     <button id="t-lugar" data-abre="lugar"></button>
     <button id="t-fecha" data-abre="momento"></button>
@@ -1218,6 +1225,7 @@ $("masz").onclick = () => { E.zoom = clamp(E.zoom * 1.4, 0.3, 60); pedir(); };
 $("menos").onclick = () => { E.zoom = clamp(E.zoom / 1.4, 0.3, 60); pedir(); };
 // agrupar: por figura, por origen común o por distancia, con su leyenda
 function pintarAgrupar() {
+  $("sol-vida").style.display = "none";
   document.querySelectorAll("#agrupar button").forEach(b => b.classList.toggle("activo", b.dataset.g === E.agrupar));
   const L = $("leyenda"); L.style.display = E.agrupar === "conste" ? "none" : "flex";
   $("vida-campos").style.display = E.agrupar === "vida" ? "" : "none";
@@ -1226,7 +1234,39 @@ function pintarAgrupar() {
     : E.agrupar === "distancia" ? BANDAS.map((b, k) => `<button data-k="${k}" class="${E.banda >= 0 && E.banda !== k ? "apagado" : ""}" title="ver solo estas"><i style="background:${b[1]}"></i>${b[2]}</button>`).join("") : "";
 }
 $("agrupar").onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; E.agrupar = b.dataset.g; pintarAgrupar(); guardar(); pedir(); };
+// el Sol al nacer: las manchas de cada mes desde 1749, y su promedio de 13 meses, que dibuja el ciclo de unos 11 años
+const MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const Z = DATOS.Z, ZS = Z.map((_, k) => { if (k < 6 || k > Z.length - 7) return null; let s = (Z[k - 6] + Z[k + 6]) / 2; for (let j = -5; j <= 5; j++) s += Z[k + j]; return s / 12; });
+const EXTREMOS = [];              // mínimos y máximos del promedio: los que nadie supera a cuatro años a cada lado
+for (let k = 48; k < Z.length - 24; k++) {
+  if (ZS[k] === null) continue;
+  const w = ZS.slice(Math.max(0, k - 48), k + 49).filter(v => v !== null);
+  for (const [que, v] of [["mínimo", Math.min(...w)], ["máximo", Math.max(...w)]]) if (ZS[k] === v && !(EXTREMOS.length && k - EXTREMOS.at(-1).k < 12)) EXTREMOS.push({ k, que });
+}
+const mesDe = ms => { const f = new Date(ms); return (f.getUTCFullYear() - 1749) * 12 + f.getUTCMonth(); };
+const mesTxt = k => `${MES[k % 12]} de ${1749 + Math.floor(k / 12)}`;
+function pintarSol(x) {
+  const P = $("sol-vida"); if (!E.nac) { P.style.display = "none"; return; }
+  P.style.display = "block";
+  const nac = Date.parse(E.nac + "T12:00:00Z"), k = mesDe(nac), fin = Z.length - 1;
+  if (k < 0 || k > fin) { P.innerHTML = `<span class="t">No hay registro de manchas solares para ${k < 0 ? "antes de 1749" : "después de " + mesTxt(fin)}.</span>`; return; }
+  const n = ZS[k] ?? Z[k], menos = Math.round(ZS.filter(v => v !== null && v < n).length / ZS.filter(v => v !== null).length * 100);
+  const animo = menos < 33 ? "tranquilo" : menos < 67 ? "a media actividad" : "agitado";
+  const ex = EXTREMOS.reduce((a, b) => Math.abs(b.k - k) < Math.abs(a.k - k) ? b : a), dm = ex.k - k, meses = Math.abs(dm) === 1 ? "1 mes" : `${Math.abs(dm)} meses`;
+  const donde = dm === 0 ? `Justo en el ${ex.que} del ciclo.` : dm > 0 ? `Faltaban ${meses} para el ${ex.que} de ${mesTxt(ex.k)}.` : `Habían pasado ${meses} desde el ${ex.que} de ${mesTxt(ex.k)}.`;
+  // la curva, desde un poco antes de nacer hasta el último mes medido
+  const k0 = Math.max(0, k - 72), an = 272, al = 64, tope = Math.max(...Z.slice(k0)), X = q => (q - k0) / Math.max(1, fin - k0) * an, Y = v => al - v / tope * al;
+  const linea = A => { let d = "", sigue = false; for (let q = k0; q <= fin; q++) { if (A[q] === null) { sigue = false; continue; } d += `${sigue ? "L" : "M"}${X(q).toFixed(1)} ${Y(A[q]).toFixed(1)}`; sigue = true; } return d; };
+  const h = clamp(mesDe(nac + Math.max(0, x) * AÑO), k, fin), lado = X(h) > an - 40 ? "end" : "middle";
+  P.innerHTML = `<b>El Sol al nacer: ${animo}</b><br>${Z[k]} manchas en promedio, ${mesTxt(k)}<br><span class="t">${donde} Más ${menos < 50 ? "tranquilo" : "activo"} que el ${Math.min(99, menos < 50 ? 100 - menos : menos)} % de los meses desde 1749.</span>
+    <svg viewBox="0 0 ${an} ${al + 14}"><path d="${linea(Z)}" fill="none" stroke="rgba(255,205,110,.28)" stroke-width="1"/><path d="${linea(ZS)}" fill="none" stroke="#ffcd6e" stroke-width="1.6"/>
+    <line x1="${X(k)}" x2="${X(k)}" y1="0" y2="${al}" stroke="#fff" stroke-dasharray="2 3"/><circle cx="${X(k)}" cy="${Y(n)}" r="3.5" fill="#fff"/>
+    <circle cx="${X(h)}" cy="${Y(ZS[h] ?? Z[h])}" r="3.5" fill="none" stroke="#fff" stroke-width="1.4"/>
+    <text x="${X(k)}" y="${al + 12}" text-anchor="middle">${E.nac.slice(0, 4)}</text>${X(h) - X(k) > 34 ? `<text x="${lado === "end" ? an : X(h)}" y="${al + 12}" text-anchor="${lado}">${1749 + Math.floor(h / 12)}</text>` : ""}</svg>
+    <span class="t">En ${mesTxt(h)}: ${Z[h]} manchas</span>`;
+}
 function pintarVida() {
+  pintarSol(edad());
   const L = $("leyenda"), x = edad(), s = E.nac ? actual(x) : -1, S = ruta();
   document.querySelectorAll("#vida-mag button").forEach(b => b.classList.toggle("activo", +b.dataset.m === E.vidaMag));
   if (document.activeElement !== $("nac")) $("nac").value = E.nac;
